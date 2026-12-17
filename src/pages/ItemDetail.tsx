@@ -1,0 +1,122 @@
+import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Eye, ImageOff, MapPin, MessageSquare, Package, Pencil, Share2, Tag, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import ContactForm from '../components/ContactForm'
+import { Avatar, DestinyBadge, Empty, Spinner, StatusBadge } from '../components/ui'
+import { useAuth } from '../context/AuthContext'
+import { conditionLabel } from '../lib/constants'
+import { formatDate, priceLabel } from '../lib/format'
+import { publicUrl, supabase } from '../lib/supabase'
+import type { Item } from '../lib/types'
+
+export default function ItemDetail() {
+  const { id } = useParams()
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [item, setItem] = useState<Item | null | undefined>(undefined)
+  const [idx, setIdx] = useState(0)
+  const [contact, setContact] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (!id) return
+    supabase.from('items').select('*, categories(name, slug), profiles(id, full_name, avatar_url, city, created_at, phone)').eq('id', id).maybeSingle()
+      .then(({ data }) => setItem(data as Item | null))
+    supabase.rpc('increment_item_views', { p_item: id })
+  }, [id])
+
+  if (item === undefined) return <Spinner />
+  if (item === null) return <div className="container-page py-16"><Empty title="Annonce introuvable"><Link to="/annonces" className="btn-primary mt-4">Voir les annonces</Link></Empty></div>
+
+  const photos = item.photos.map((p) => publicUrl(p)!)
+  const isOwner = user?.id === item.owner_id
+  const share = async () => {
+    const url = window.location.href
+    if (navigator.share) { try { await navigator.share({ title: item.title, url }) } catch { /* annulé */ } }
+    else { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000) }
+  }
+
+  const details: [string, string][] = [
+    ['Type', item.kind === 'bien' ? 'Bien' : 'Service'],
+    ['Catégorie', item.categories?.name ?? '—'],
+    ...(item.kind === 'bien' ? [['État', conditionLabel(item.condition)] as [string, string], ['Stock disponible', String(item.quantity)] as [string, string]] : []),
+    ...(item.destiny === 'echanger' && item.exchange_wish ? [['Souhaité en échange', item.exchange_wish] as [string, string]] : []),
+    ...(item.destiny === 'preter' && item.loan_max_days ? [['Durée max du prêt', `${item.loan_max_days} jours`] as [string, string]] : []),
+  ]
+
+  return (
+    <div className="container-page py-6">
+      <button onClick={() => navigate(-1)} className="btn-ghost -ml-3 mb-3"><ArrowLeft className="h-4 w-4" />Retour</button>
+      <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+        <div className="space-y-6">
+          <div className="card overflow-hidden">
+            <div className="relative aspect-[4/3] bg-stone-100">
+              {photos.length ? <img src={photos[idx]} alt={item.title} className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center text-stone-300"><ImageOff className="h-16 w-16" /></div>}
+              {photos.length > 1 && (
+                <>
+                  <button aria-label="Photo précédente" onClick={() => setIdx((idx - 1 + photos.length) % photos.length)} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 shadow"><ChevronLeft className="h-5 w-5" /></button>
+                  <button aria-label="Photo suivante" onClick={() => setIdx((idx + 1) % photos.length)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 shadow"><ChevronRight className="h-5 w-5" /></button>
+                </>
+              )}
+            </div>
+            {photos.length > 1 && (
+              <div className="flex gap-2 overflow-x-auto p-3">
+                {photos.map((p, i) => <button key={p} onClick={() => setIdx(i)} className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border-2 ${i === idx ? 'border-brand-500' : 'border-transparent'}`}><img src={p} alt="" className="h-full w-full object-cover" /></button>)}
+              </div>
+            )}
+          </div>
+          <div className="card p-6">
+            <h2 className="mb-3 text-lg font-bold">Description</h2>
+            <p className="whitespace-pre-line text-stone-700">{item.description || 'Aucune description.'}</p>
+          </div>
+          <div className="card p-6">
+            <h2 className="mb-3 text-lg font-bold">Détails</h2>
+            <dl className="grid gap-3 sm:grid-cols-2">
+              {details.map(([k, v]) => <div key={k} className="rounded-xl bg-stone-50 p-3"><dt className="text-xs text-stone-500">{k}</dt><dd className="font-medium">{v}</dd></div>)}
+            </dl>
+          </div>
+        </div>
+
+        <div className="space-y-4 lg:sticky lg:top-20 lg:h-fit">
+          <div className="card space-y-4 p-6">
+            <div className="flex flex-wrap items-center gap-2"><DestinyBadge destiny={item.destiny} />{item.status !== 'disponible' && <StatusBadge status={item.status} />}</div>
+            <h1 className="text-2xl font-bold text-stone-900">{item.title}</h1>
+            <p className="text-3xl font-extrabold text-brand-700">{priceLabel(item)}</p>
+            <div className="space-y-1.5 text-sm text-stone-600">
+              <p className="flex items-center gap-2"><MapPin className="h-4 w-4" />{item.location || 'Lieu non précisé'}</p>
+              <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4" />Publiée le {formatDate(item.created_at)}</p>
+              <p className="flex items-center gap-2"><Eye className="h-4 w-4" />{item.views} vue{item.views > 1 ? 's' : ''}</p>
+              {item.kind === 'bien' && <p className="flex items-center gap-2"><Package className="h-4 w-4" />{item.quantity} disponible{item.quantity > 1 ? 's' : ''}</p>}
+              {item.categories && <p className="flex items-center gap-2"><Tag className="h-4 w-4" />{item.categories.name}</p>}
+            </div>
+            {isOwner ? (
+              <Link to={`/espace/annonces/${item.id}/modifier`} className="btn-outline w-full"><Pencil className="h-4 w-4" />Modifier mon annonce</Link>
+            ) : (
+              <button onClick={() => setContact(true)} className="btn-primary w-full py-3 text-base"><MessageSquare className="h-5 w-5" />Contacter le dépositaire</button>
+            )}
+            <button onClick={share} className="btn-ghost w-full"><Share2 className="h-4 w-4" />{copied ? 'Lien copié !' : 'Partager'}</button>
+          </div>
+          {item.profiles && (
+            <Link to={`/membres/${item.profiles.id}`} className="card flex items-center gap-3 p-5 transition hover:border-brand-300">
+              <Avatar name={item.profiles.full_name} path={item.profiles.avatar_url} size={52} />
+              <div>
+                <p className="text-xs text-stone-500">Dépositaire</p>
+                <p className="font-semibold">{item.profiles.full_name}</p>
+                <p className="text-xs text-stone-500">{item.profiles.city ? `${item.profiles.city} · ` : ''}Membre depuis {formatDate(item.profiles.created_at)}</p>
+              </div>
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {contact && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={() => setContact(false)}>
+          <div className="w-full max-w-lg rounded-t-2xl bg-white p-6 sm:rounded-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Contacter le dépositaire">
+            <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Contacter le dépositaire</h2><button onClick={() => setContact(false)} className="btn-ghost p-2" aria-label="Fermer"><X className="h-5 w-5" /></button></div>
+            <ContactForm itemId={item.id} itemTitle={item.title} onClose={() => setContact(false)} />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

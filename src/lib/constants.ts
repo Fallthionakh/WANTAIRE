@@ -1,0 +1,44 @@
+import type { Condition, Destiny, ItemStatus, MovementType, RentUnit } from './types'
+
+export const DESTINIES: { value: Destiny; label: string; verb: string; desc: string; badge: string; tile: string }[] = [
+  { value: 'vendre', label: 'Vendre', verb: 'À vendre', desc: 'Cédez vos biens au juste prix', badge: 'bg-blue-100 text-blue-800', tile: 'from-blue-500 to-blue-600' },
+  { value: 'echanger', label: 'Échanger', verb: 'À échanger', desc: 'Troquez contre ce qui vous manque', badge: 'bg-violet-100 text-violet-800', tile: 'from-violet-500 to-violet-600' },
+  { value: 'offrir', label: 'Offrir', verb: 'À donner', desc: 'Donnez une seconde vie à vos objets', badge: 'bg-green-100 text-green-800', tile: 'from-green-500 to-emerald-600' },
+  { value: 'preter', label: 'Prêter', verb: 'À prêter', desc: 'Dépannez vos voisins en toute confiance', badge: 'bg-orange-100 text-orange-800', tile: 'from-orange-400 to-orange-500' },
+  { value: 'louer', label: 'Louer', verb: 'À louer', desc: 'Rentabilisez ce qui dort chez vous', badge: 'bg-teal-100 text-teal-800', tile: 'from-teal-500 to-cyan-600' },
+]
+export const destinyInfo = (d: Destiny) => DESTINIES.find((x) => x.value === d)!
+
+export const CONDITIONS: { value: Condition; label: string }[] = [
+  { value: 'neuf', label: 'Neuf' },
+  { value: 'tres_bon', label: 'Très bon état' },
+  { value: 'bon', label: 'Bon état' },
+  { value: 'usage', label: 'Usagé' },
+]
+export const conditionLabel = (c: Condition | null) => CONDITIONS.find((x) => x.value === c)?.label ?? '—'
+
+export const RENT_UNITS: { value: RentUnit; label: string; per: string }[] = [
+  { value: 'heure', label: 'Heure', per: '/ heure' },
+  { value: 'jour', label: 'Jour', per: '/ jour' },
+  { value: 'semaine', label: 'Semaine', per: '/ semaine' },
+  { value: 'mois', label: 'Mois', per: '/ mois' },
+]
+
+export const STATUSES: { value: ItemStatus; label: string; cls: string }[] = [
+  { value: 'disponible', label: 'Disponible', cls: 'bg-emerald-100 text-emerald-800' },
+  { value: 'reserve', label: 'Réservé', cls: 'bg-amber-100 text-amber-800' },
+  { value: 'indisponible', label: 'Indisponible', cls: 'bg-stone-200 text-stone-700' },
+  { value: 'archive', label: 'Archivé', cls: 'bg-stone-100 text-stone-500' },
+]
+export const statusInfo = (s: ItemStatus) => STATUSES.find((x) => x.value === s)!
+
+export const MOVEMENTS: { value: MovementType; label: string; sign: '+' | '-' | '=' }[] = [
+  { value: 'entree', label: 'Entrée en stock', sign: '+' },
+  { value: 'sortie', label: 'Sortie (vente, don…)', sign: '-' },
+  { value: 'pret_sorti', label: 'Prêt sorti', sign: '-' },
+  { value: 'retour_pret', label: 'Retour de prêt', sign: '+' },
+  { value: 'location_sortie', label: 'Location sortie', sign: '-' },
+  { value: 'retour_location', label: 'Retour de location', sign: '+' },
+  { value: 'ajustement', label: 'Ajustement (inventaire)', sign: '=' },
+]
+export const movementInfo = (m: MovementType) => MOVEMENTS.find((x) => x.value === m)!

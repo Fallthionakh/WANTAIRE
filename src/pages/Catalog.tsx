@@ -1,11 +1,11 @@
 import { SearchX, SlidersHorizontal } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ItemCard from '../components/ItemCard'
 import { Empty, Spinner } from '../components/ui'
-import { CONDITIONS, DESTINIES } from '../lib/constants'
-import { supabase } from '../lib/supabase'
-import type { Category, Item } from '../lib/types'
+import { CATEGORIES, CONDITIONS, DESTINIES } from '../lib/constants'
+import { listItems } from '../lib/db'
+import type { Item } from '../lib/types'
 
 const PAGE_SIZE = 12
 const SORTS = [
@@ -17,9 +17,7 @@ const SORTS = [
 
 export default function Catalog() {
   const [params, setParams] = useSearchParams()
-  const [items, setItems] = useState<Item[] | null>(null)
-  const [count, setCount] = useState(0)
-  const [cats, setCats] = useState<Category[]>([])
+  const [all, setAll] = useState<Item[] | null>(null)
   const [showFilters, setShowFilters] = useState(false)
   const [qInput, setQInput] = useState(params.get('q') ?? '')
 
@@ -32,31 +30,36 @@ export default function Catalog() {
     setParams(p)
   }
 
-  useEffect(() => { supabase.from('categories').select('*').order('position').then(({ data }) => setCats((data as Category[]) ?? [])) }, [])
+  useEffect(() => { listItems().then(setAll).catch(() => setAll([])) }, [])
   useEffect(() => { setQInput(params.get('q') ?? '') }, [params])
 
-  useEffect(() => {
-    setItems(null)
-    let query = supabase.from('items').select('*', { count: 'exact' }).neq('status', 'archive')
-    const q = get('q').trim()
-    if (q) query = query.or(`title.ilike.%${q.replace(/[%,()]/g, ' ')}%,description.ilike.%${q.replace(/[%,()]/g, ' ')}%`)
-    if (get('destinee')) query = query.eq('destiny', get('destinee'))
-    if (get('categorie')) query = query.eq('category_id', Number(get('categorie')))
-    if (get('type')) query = query.eq('kind', get('type'))
-    if (get('etat')) query = query.eq('condition', get('etat'))
-    if (get('ville')) query = query.ilike('location', `%${get('ville')}%`)
-    if (get('prix_min')) query = query.gte('price', Number(get('prix_min')))
-    if (get('prix_max')) query = query.lte('price', Number(get('prix_max')))
-    if (get('dispo') === '1') query = query.eq('status', 'disponible')
+  const filtered = useMemo(() => {
+    if (!all) return null
+    const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    const q = norm(get('q').trim())
+    const ville = norm(get('ville').trim())
+    const min = get('prix_min') ? Number(get('prix_min')) : null
+    const max = get('prix_max') ? Number(get('prix_max')) : null
+    const res = all.filter((i) =>
+      (!q || norm(`${i.title} ${i.description}`).includes(q)) &&
+      (!get('destinee') || i.destiny === get('destinee')) &&
+      (!get('categorie') || i.category_id === get('categorie')) &&
+      (!get('type') || i.kind === get('type')) &&
+      (!get('etat') || i.condition === get('etat')) &&
+      (!ville || norm(i.location ?? '').includes(ville)) &&
+      (min == null || (i.price != null && i.price >= min)) &&
+      (max == null || (i.price != null && i.price <= max)) &&
+      (get('dispo') !== '1' || i.status === 'disponible'))
     const sort = get('tri') || 'recent'
-    if (sort === 'prix_asc') query = query.order('price', { ascending: true, nullsFirst: false })
-    else if (sort === 'prix_desc') query = query.order('price', { ascending: false, nullsFirst: false })
-    else if (sort === 'populaires') query = query.order('views', { ascending: false })
-    query = query.order('created_at', { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-    query.then(({ data, count }) => { setItems((data as Item[]) ?? []); setCount(count ?? 0) })
+    if (sort === 'prix_asc') res.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity))
+    else if (sort === 'prix_desc') res.sort((a, b) => (b.price ?? -1) - (a.price ?? -1))
+    else if (sort === 'populaires') res.sort((a, b) => b.views - a.views)
+    return res
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params])
+  }, [all, params])
 
+  const count = filtered?.length ?? 0
+  const items = filtered ? filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : null
   const pages = Math.max(1, Math.ceil(count / PAGE_SIZE))
   const activeDestiny = get('destinee')
   const title = activeDestiny ? `Annonces ${DESTINIES.find((d) => d.value === activeDestiny)?.verb.toLowerCase()}` : 'Annonces'
@@ -82,7 +85,7 @@ export default function Catalog() {
         <aside className={`${showFilters ? 'block' : 'hidden'} card h-fit space-y-4 p-5 lg:block`}>
           <div><label className="label">Catégorie</label>
             <select className="input" value={get('categorie')} onChange={(e) => set('categorie', e.target.value)}>
-              <option value="">Toutes</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <option value="">Toutes</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></div>
           <div><label className="label">Type</label>
             <select className="input" value={get('type')} onChange={(e) => set('type', e.target.value)}>

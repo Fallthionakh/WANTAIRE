@@ -1,7 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import { Alert, Logo } from '../components/ui'
-import { supabase } from '../lib/supabase'
+import { confirmPasswordReset, createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, updateProfile as updateAuthProfile } from 'firebase/auth'
+import { createProfile } from '../lib/db'
+import { auth } from '../lib/firebase'
+import { errMsg } from '../lib/format'
 
 function AuthCard({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
   return (
@@ -16,14 +20,6 @@ function AuthCard({ title, subtitle, children }: { title: string; subtitle?: Rea
   )
 }
 
-const translate = (msg: string) => {
-  if (/invalid login/i.test(msg)) return 'Email ou mot de passe incorrect.'
-  if (/already registered/i.test(msg)) return 'Un compte existe déjà avec cet email.'
-  if (/email not confirmed/i.test(msg)) return 'Veuillez confirmer votre email (vérifiez votre boîte de réception).'
-  if (/at least 6/i.test(msg)) return 'Le mot de passe doit contenir au moins 6 caractères.'
-  return msg
-}
-
 export function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -34,10 +30,10 @@ export function Login() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError('')
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    setBusy(false)
-    if (error) return setError(translate(error.message))
-    navigate(from, { replace: true })
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password)
+      navigate(from, { replace: true })
+    } catch (err) { setError(errMsg(err)) } finally { setBusy(false) }
   }
   return (
     <AuthCard title="Connexion" subtitle={<>Pas encore membre ? <Link to="/inscription" className="font-semibold text-brand-700">Créer un compte</Link></>}>
@@ -53,24 +49,22 @@ export function Login() {
 }
 
 export function Register() {
+  const { refreshProfile } = useAuth()
   const [f, setF] = useState({ full_name: '', email: '', phone: '', city: '', password: '' })
   const [error, setError] = useState('')
-  const [done, setDone] = useState(false)
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError('')
-    const { data, error } = await supabase.auth.signUp({
-      email: f.email, password: f.password,
-      options: { data: { full_name: f.full_name, phone: f.phone, city: f.city }, emailRedirectTo: `${window.location.origin}/espace` },
-    })
-    setBusy(false)
-    if (error) return setError(translate(error.message))
-    if (data.session) navigate('/espace', { replace: true })
-    else setDone(true)
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, f.email.trim(), f.password)
+      await updateAuthProfile(cred.user, { displayName: f.full_name.trim() })
+      await createProfile(cred.user.uid, { full_name: f.full_name.trim(), phone: f.phone.trim() || null, city: f.city.trim() || null })
+      await refreshProfile()
+      navigate('/espace', { replace: true })
+    } catch (err) { setError(errMsg(err)) } finally { setBusy(false) }
   }
-  if (done) return <AuthCard title="Vérifiez vos emails"><Alert kind="success">Un lien de confirmation a été envoyé à <b>{f.email}</b>. Cliquez dessus pour activer votre compte.</Alert></AuthCard>
   return (
     <AuthCard title="Créer un compte" subtitle={<>Déjà membre ? <Link to="/connexion" className="font-semibold text-brand-700">Se connecter</Link></>}>
       <form onSubmit={submit} className="space-y-4">
@@ -94,8 +88,10 @@ export function ForgotPassword() {
   const [error, setError] = useState('')
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setError('')
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reinitialiser` })
-    if (error) setError(translate(error.message)); else setSent(true)
+    try {
+      await sendPasswordResetEmail(auth, email.trim(), { url: `${window.location.origin}/connexion` })
+      setSent(true)
+    } catch (err) { setError(errMsg(err)) }
   }
   return (
     <AuthCard title="Mot de passe oublié" subtitle="Recevez un lien pour choisir un nouveau mot de passe.">
@@ -116,8 +112,12 @@ export function ResetPassword() {
   const navigate = useNavigate()
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setError('')
-    const { error } = await supabase.auth.updateUser({ password: pw })
-    if (error) setError(translate(error.message)); else navigate('/espace')
+    const code = new URLSearchParams(window.location.search).get('oobCode')
+    if (!code) return setError('Lien invalide ou expiré.')
+    try {
+      await confirmPasswordReset(auth, code, pw)
+      navigate('/connexion')
+    } catch (err) { setError(errMsg(err)) }
   }
   return (
     <AuthCard title="Nouveau mot de passe">

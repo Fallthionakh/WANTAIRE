@@ -1,39 +1,27 @@
 import { ArrowLeft, Inbox, Mail, Phone, Send } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Alert, Avatar, Empty, Spinner } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
-import { timeAgo } from '../../lib/format'
-import { supabase } from '../../lib/supabase'
+import { markRead, sendMessage, watchConversations, watchMessages } from '../../lib/db'
+import { errMsg, timeAgo } from '../../lib/format'
 import type { Conversation, Message } from '../../lib/types'
-
-const CONV_SELECT = '*, items(id, title, photos), owner:profiles!conversations_owner_id_fkey(id, full_name, avatar_url), member:profiles!conversations_member_id_fkey(id, full_name, avatar_url)'
 
 export default function Messages() {
   const { convId } = useParams()
   const { user } = useAuth()
   const navigate = useNavigate()
   const [convs, setConvs] = useState<Conversation[] | null>(null)
-  const [unreadBy, setUnreadBy] = useState<Record<string, number>>({})
   const [tab, setTab] = useState<'recus' | 'envoyes'>('recus')
 
-  const loadConvs = useCallback(async () => {
-    if (!user) return
-    const { data } = await supabase.from('conversations').select(CONV_SELECT).order('last_message_at', { ascending: false })
-    setConvs((data as Conversation[]) ?? [])
-    const { data: un } = await supabase.from('messages').select('conversation_id').is('read_at', null).or(`sender_id.is.null,sender_id.neq.${user.id}`)
-    const map: Record<string, number> = {}
-    ;(un ?? []).forEach((m: { conversation_id: string }) => { map[m.conversation_id] = (map[m.conversation_id] ?? 0) + 1 })
-    setUnreadBy(map)
-  }, [user])
-  useEffect(() => { loadConvs() }, [loadConvs, convId])
+  useEffect(() => (user ? watchConversations(user.uid, setConvs) : undefined), [user])
 
   if (!convs || !user) return <Spinner />
   const current = convs.find((c) => c.id === convId)
-  const list = convs.filter((c) => (tab === 'recus' ? c.owner_id === user.id : c.member_id === user.id))
-
-  const otherName = (c: Conversation) => (c.owner_id === user.id ? c.member?.full_name ?? c.guest_name ?? 'Visiteur' : c.owner?.full_name ?? 'Dépositaire')
-  const otherAvatar = (c: Conversation) => (c.owner_id === user.id ? c.member?.avatar_url : c.owner?.avatar_url)
+  const list = convs.filter((c) => (tab === 'recus' ? c.owner_id === user.uid : c.member_id === user.uid))
+  const unread = (c: Conversation) => (c.owner_id === user.uid ? c.unread_owner : c.unread_member)
+  const otherName = (c: Conversation) => (c.owner_id === user.uid ? c.member_name ?? c.guest_name ?? 'Visiteur' : c.owner_name)
+  const countTab = (t: 'recus' | 'envoyes') => convs.filter((c) => (t === 'recus' ? c.owner_id === user.uid : c.member_id === user.uid)).reduce((n, c) => n + unread(c), 0)
 
   return (
     <div className="space-y-4">
@@ -41,29 +29,33 @@ export default function Messages() {
       <div className="card grid min-h-[60vh] overflow-hidden md:grid-cols-[300px_1fr]">
         <div className={`${convId ? 'hidden md:block' : ''} border-r border-stone-200`}>
           <div className="flex gap-1 border-b border-stone-200 p-2">
-            <button onClick={() => setTab('recus')} className={`flex-1 rounded-lg py-1.5 text-sm font-medium ${tab === 'recus' ? 'bg-brand-50 text-brand-700' : 'text-stone-600'}`}>Reçus</button>
-            <button onClick={() => setTab('envoyes')} className={`flex-1 rounded-lg py-1.5 text-sm font-medium ${tab === 'envoyes' ? 'bg-brand-50 text-brand-700' : 'text-stone-600'}`}>Mes demandes</button>
+            {(['recus', 'envoyes'] as const).map((t) => (
+              <button key={t} onClick={() => setTab(t)} className={`flex-1 rounded-lg py-1.5 text-sm font-medium ${tab === t ? 'bg-brand-50 text-brand-700' : 'text-stone-600'}`}>
+                {t === 'recus' ? 'Reçus' : 'Mes demandes'}{countTab(t) ? ` (${countTab(t)})` : ''}
+              </button>
+            ))}
           </div>
           {list.length === 0 ? <p className="p-6 text-center text-sm text-stone-500">Aucune conversation.</p> : (
             <ul className="divide-y divide-stone-100">
               {list.map((c) => (
                 <li key={c.id}>
                   <button onClick={() => navigate(`/espace/messages/${c.id}`)} className={`flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-stone-50 ${c.id === convId ? 'bg-brand-50' : ''}`}>
-                    <Avatar name={otherName(c)} path={otherAvatar(c)} size={40} />
+                    <Avatar name={otherName(c)} size={40} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2"><p className="truncate text-sm font-semibold">{otherName(c)}</p><span className="shrink-0 text-xs text-stone-400">{timeAgo(c.last_message_at)}</span></div>
-                      <p className="truncate text-xs text-stone-500">{c.items?.title ?? 'Annonce supprimée'}</p>
+                      <p className="truncate text-xs text-stone-500">{c.item_title}</p>
+                      <p className="truncate text-xs text-stone-400">{c.last_message}</p>
                     </div>
-                    {unreadBy[c.id] ? <span className="rounded-full bg-accent-500 px-2 py-0.5 text-xs font-bold text-white">{unreadBy[c.id]}</span> : null}
+                    {unread(c) ? <span className="rounded-full bg-accent-500 px-2 py-0.5 text-xs font-bold text-white">{unread(c)}</span> : null}
                   </button>
                 </li>
               ))}
             </ul>
           )}
         </div>
-        <div className={`${convId ? '' : 'hidden md:flex'} flex flex-col`}>
-          {current ? <Thread conv={current} userId={user.id} name={otherName(current)} onRead={loadConvs} /> : (
-            <div className="m-auto p-6"><Empty icon={<Inbox className="h-10 w-10" />} title="Sélectionnez une conversation" /></div>
+        <div className={`${convId ? 'flex' : 'hidden md:flex'} flex-col`}>
+          {current ? <Thread key={current.id} conv={current} userId={user.uid} name={otherName(current)} /> : (
+            <div className="m-auto p-6"><Empty icon={<Inbox className="h-10 w-10" />} title={convId ? 'Conversation introuvable' : 'Sélectionnez une conversation'} /></div>
           )}
         </div>
       </div>
@@ -71,36 +63,22 @@ export default function Messages() {
   )
 }
 
-function Thread({ conv, userId, name, onRead }: { conv: Conversation; userId: string; name: string; onRead: () => void }) {
+function Thread({ conv, userId, name }: { conv: Conversation; userId: string; name: string }) {
   const [msgs, setMsgs] = useState<Message[] | null>(null)
   const [body, setBody] = useState('')
   const [error, setError] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
   const isGuest = !conv.member_id
 
-  const load = useCallback(async () => {
-    const { data } = await supabase.from('messages').select('*').eq('conversation_id', conv.id).order('created_at')
-    setMsgs((data as Message[]) ?? [])
-    const unread = (data as Message[] | null)?.filter((m) => !m.read_at && m.sender_id !== userId).map((m) => m.id) ?? []
-    if (unread.length) { await supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unread); onRead() }
-  }, [conv.id, userId, onRead])
-
-  useEffect(() => {
-    load()
-    const ch = supabase.channel(`conv-${conv.id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conv.id}` }, () => load())
-      .subscribe()
-    return () => { supabase.removeChannel(ch) }
-  }, [conv.id, load])
+  useEffect(() => watchMessages(conv.id, setMsgs), [conv.id])
+  useEffect(() => { markRead(conv, userId).catch(() => undefined) }, [conv, userId, msgs?.length])
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs])
 
   const send = async (e: FormEvent) => {
     e.preventDefault()
     if (!body.trim()) return
     setError('')
-    const { error } = await supabase.from('messages').insert({ conversation_id: conv.id, sender_id: userId, body: body.trim() })
-    if (error) return setError(error.message)
-    setBody(''); load()
+    try { await sendMessage(conv, userId, body); setBody('') } catch (err) { setError(errMsg(err)) }
   }
 
   return (
@@ -109,14 +87,14 @@ function Thread({ conv, userId, name, onRead }: { conv: Conversation; userId: st
         <Link to="/espace/messages" className="btn-ghost p-2 md:hidden" aria-label="Retour"><ArrowLeft className="h-5 w-5" /></Link>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{name}</p>
-          {conv.items && <Link to={`/annonces/${conv.items.id}`} className="block truncate text-xs text-brand-700 hover:underline">{conv.items.title}</Link>}
+          <Link to={`/annonces/${conv.item_id}`} className="block truncate text-xs text-brand-700 hover:underline">{conv.item_title}</Link>
         </div>
       </div>
       {isGuest && (
         <div className="space-y-2 border-b border-stone-200 bg-sky-50 p-4 text-sm text-sky-900">
           <p>Ce visiteur n'a pas de compte : répondez-lui directement.</p>
           <div className="flex flex-wrap gap-2">
-            {conv.guest_email && <a href={`mailto:${conv.guest_email}?subject=${encodeURIComponent(`WANTAIRE – ${conv.items?.title ?? 'votre demande'}`)}`} className="btn-outline px-3 py-1.5"><Mail className="h-4 w-4" />{conv.guest_email}</a>}
+            {conv.guest_email && <a href={`mailto:${conv.guest_email}?subject=${encodeURIComponent(`WANTAIRE – ${conv.item_title}`)}`} className="btn-outline px-3 py-1.5"><Mail className="h-4 w-4" />{conv.guest_email}</a>}
             {conv.guest_phone && <a href={`tel:${conv.guest_phone}`} className="btn-outline px-3 py-1.5"><Phone className="h-4 w-4" />{conv.guest_phone}</a>}
           </div>
         </div>

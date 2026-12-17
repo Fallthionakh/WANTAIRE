@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { DESTINIES } from '../lib/constants'
-import { supabaseConfigured } from '../lib/supabase'
+import { firebaseConfigured } from '../lib/firebase'
 import { Avatar, Logo } from './ui'
 
 export default function Layout() {
@@ -15,9 +15,9 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      {!supabaseConfigured && (
+      {!firebaseConfigured && (
         <div className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">
-          Configuration manquante : renseignez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans le fichier .env.
+          Configuration manquante : renseignez la configuration Firebase (VITE_FIREBASE_…) dans le fichier .env.
         </div>
       )}
       <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/90 backdrop-blur">
@@ -35,7 +35,7 @@ export default function Layout() {
                 <Link to="/espace/declarer" className="btn-accent"><Plus className="h-4 w-4" />Déclarer</Link>
                 <Link to="/espace/messages" className="btn-ghost p-2.5" title="Messages"><MessageSquare className="h-5 w-5" /></Link>
                 <Link to="/espace" className="flex items-center gap-2 rounded-xl px-2 py-1 hover:bg-stone-100" title="Mon espace">
-                  <Avatar name={profile?.full_name} path={profile?.avatar_url} size={34} />
+                  <Avatar name={profile?.full_name} src={profile?.avatar} size={34} />
                 </Link>
               </>
             ) : (

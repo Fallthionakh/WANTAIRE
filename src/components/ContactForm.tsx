@@ -2,11 +2,14 @@ import { CheckCircle2, Send } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { supabase } from '../lib/supabase'
+import { contactOwner } from '../lib/db'
+import { errMsg } from '../lib/format'
+import type { Item } from '../lib/types'
 import { Alert } from './ui'
 
-export default function ContactForm({ itemId, itemTitle, onClose }: { itemId: string; itemTitle: string; onClose?: () => void }) {
-  const { user } = useAuth()
+export default function ContactForm({ item, ownerName, onClose }: { item: Item; ownerName: string; onClose?: () => void }) {
+  const { user, profile } = useAuth()
+  const itemTitle = item.title
   const [form, setForm] = useState({ name: '', email: '', phone: '', message: `Bonjour, votre annonce « ${itemTitle} » m'intéresse. Est-elle toujours disponible ?` })
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
@@ -15,13 +18,16 @@ export default function ContactForm({ itemId, itemTitle, onClose }: { itemId: st
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setSending(true); setError('')
-    const { data, error } = await supabase.rpc('contact_owner', {
-      p_item: itemId, p_message: form.message,
-      p_name: user ? null : form.name, p_email: user ? null : form.email, p_phone: user ? null : form.phone || null,
-    })
-    setSending(false)
-    if (error) return setError(error.message)
-    setConvId(data as string)
+    try {
+      const id = await contactOwner(item, ownerName, form.message, user
+        ? { uid: user.uid, name: profile?.full_name ?? user.email ?? 'Membre' }
+        : { guest_name: form.name, guest_email: form.email, guest_phone: form.phone || null })
+      setConvId(id)
+    } catch (err) {
+      setError(errMsg(err))
+    } finally {
+      setSending(false)
+    }
   }
 
   if (convId) return (

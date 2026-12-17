@@ -2,28 +2,37 @@
 
 Plateforme où chacun déclare ses biens et services pour les **vendre, échanger, offrir, prêter ou louer**.
 
-- Visiteurs : parcourir le catalogue, filtrer, voir les fiches et les profils publics, contacter le dépositaire, créer un compte.
-- Membres : profil, déclaration en 3 étapes (destinée, description et prix, photos), gestion de leurs annonces, **gestion de stock** avec historique des mouvements (entrée, sortie, prêt, location, retours, inventaire), messagerie en temps réel.
+- **Visiteurs** : parcourir le catalogue, rechercher et filtrer (destinée, catégorie, type, ville, prix, état, disponibilité), voir les fiches et les profils publics, contacter le dépositaire sans créer de compte, s'inscrire.
+- **Membres** : profil avec photo, déclaration en 3 étapes (destinée, description et prix selon la destinée, photos), gestion des annonces (modifier, dupliquer, changer le statut, archiver, supprimer), **gestion de stock** avec historique des mouvements (entrée, sortie, prêt, location, retours, inventaire) et alertes de stock faible, messagerie en temps réel.
 
 ## Technique
 
 - React + TypeScript + Vite + Tailwind CSS
-- Supabase : authentification, base Postgres avec sécurité par lignes (RLS), stockage des photos, temps réel
-- Le stock est mis à jour automatiquement par la base à chaque mouvement ; une annonce passe « Indisponible » quand son stock tombe à 0.
+- Firebase (formule gratuite Spark) : Authentication (email + mot de passe), Cloud Firestore, Hosting
+- Les photos sont compressées dans le navigateur et stockées dans Firestore : Cloud Storage n'est pas nécessaire (il exige la formule payante Blaze).
+- Sécurité : `firestore.rules` (seul le dépositaire modifie ses annonces et son stock, un visiteur ne peut écrire que son premier message, etc.). Les règles sont testées par `tests/rules.test.mjs`.
 
-## Installation
+## Mise en place de Firebase
 
-1. Créez un projet sur [supabase.com](https://supabase.com).
-2. Dans **SQL Editor**, exécutez `supabase/migrations/0001_init.sql`, puis (facultatif) `supabase/seed.sql` pour des annonces de démonstration.
-3. Dans **Authentication > URL Configuration**, indiquez l'URL du site (ex. `http://localhost:5173` en local, puis l'URL de production).
-4. Copiez `.env.example` en `.env` et renseignez l'URL du projet et la clé publique (Project Settings > API).
-5. Lancez :
+1. Sur [console.firebase.google.com](https://console.firebase.google.com), créez un projet (Google Analytics facultatif).
+2. **Authentication** > Commencer > activez **Adresse e-mail/Mot de passe**.
+3. **Firestore Database** > Créer une base de données > emplacement `eur3` (Europe) > mode production.
+4. **Paramètres du projet** > Vos applications > ajoutez une application **Web** (`</>`), puis copiez la configuration dans un fichier `.env` (voir `.env.example`).
+5. Déployez les règles et le site :
 
 ```bash
 npm install
-npm run dev
+npx firebase login
+npx firebase use --add        # choisissez votre projet
+npm run deploy                # règles Firestore + site sur https://<projet>.web.app
 ```
 
-## Déploiement
+## Développement local
 
-Le site est statique (`npm run build` produit `dist/`). Il se déploie tel quel sur Vercel, Netlify ou Cloudflare Pages en ajoutant les deux variables `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`. Les fichiers `vercel.json` et `public/_redirects` gèrent les routes de l'application.
+```bash
+npm install
+npm run emulators             # dans un terminal (Java 21+ requis)
+echo "VITE_USE_EMULATORS=1" > .env.local
+npm run dev                   # http://localhost:5173
+npm run test:rules            # vérifie les règles de sécurité
+```

@@ -39,3 +39,20 @@ export function initials(name?: string | null) {
   if (!name) return '?'
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('')
 }
+
+export function errMsg(err: unknown): string {
+  const e = err as { code?: string; message?: string }
+  switch (e?.code) {
+    case 'permission-denied': return "Action refusée : vous n'avez pas les droits nécessaires."
+    case 'unavailable': return 'Connexion impossible, vérifiez votre réseau.'
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found': return 'Email ou mot de passe incorrect.'
+    case 'auth/email-already-in-use': return 'Un compte existe déjà avec cet email.'
+    case 'auth/weak-password': return 'Le mot de passe doit contenir au moins 6 caractères.'
+    case 'auth/invalid-email': return 'Adresse email invalide.'
+    case 'auth/too-many-requests': return 'Trop de tentatives, réessayez dans quelques minutes.'
+    case 'auth/operation-not-allowed': return "La connexion par email n'est pas activée dans Firebase."
+  }
+  return e?.message ?? String(err)
+}

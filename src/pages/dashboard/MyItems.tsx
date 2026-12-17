@@ -4,8 +4,8 @@ import { Link } from 'react-router-dom'
 import { Alert, DestinyBadge, Empty, Spinner } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { STATUSES } from '../../lib/constants'
-import { formatDate, priceLabel } from '../../lib/format'
-import { publicUrl, supabase } from '../../lib/supabase'
+import { deleteItem, duplicateItem, listItemsByOwner, updateItem } from '../../lib/db'
+import { errMsg, formatDate, priceLabel } from '../../lib/format'
 import type { Item, ItemStatus } from '../../lib/types'
 
 export default function MyItems() {
@@ -16,26 +16,21 @@ export default function MyItems() {
 
   const load = useCallback(() => {
     if (!user) return
-    supabase.from('items').select('*').eq('owner_id', user.id).order('created_at', { ascending: false }).then(({ data }) => setItems((data as Item[]) ?? []))
+    listItemsByOwner(user.uid, true).then(setItems).catch((e) => { setItems([]); setMsg({ kind: 'error', text: errMsg(e) }) })
   }, [user])
   useEffect(load, [load])
 
   const setStatus = async (it: Item, status: ItemStatus) => {
     if (status === 'disponible' && it.quantity === 0) return setMsg({ kind: 'error', text: 'Stock à 0 : ajoutez une entrée de stock avant de remettre en disponible.' })
-    const { error } = await supabase.from('items').update({ status }).eq('id', it.id)
-    if (error) setMsg({ kind: 'error', text: error.message }); else load()
+    try { await updateItem(it.id, { status }); load() } catch (e) { setMsg({ kind: 'error', text: errMsg(e) }) }
   }
   const duplicate = async (it: Item) => {
-    const { id: _i, created_at: _c, updated_at: _u, views: _v, categories: _ca, profiles: _p, ...rest } = it
-    const { error } = await supabase.from('items').insert({ ...rest, title: `${it.title} (copie)`.slice(0, 120), status: it.quantity > 0 ? 'disponible' : 'indisponible' })
-    if (error) setMsg({ kind: 'error', text: error.message }); else { setMsg({ kind: 'success', text: 'Annonce dupliquée.' }); load() }
+    try { await duplicateItem({ ...it, photos: [] }); setMsg({ kind: 'success', text: 'Annonce dupliquée (sans les photos, ajoutez-les en la modifiant).' }); load() }
+    catch (e) { setMsg({ kind: 'error', text: errMsg(e) }) }
   }
   const remove = async (it: Item) => {
     if (!window.confirm(`Supprimer définitivement « ${it.title} » ?`)) return
-    const { error } = await supabase.from('items').delete().eq('id', it.id)
-    if (error) return setMsg({ kind: 'error', text: error.message })
-    if (it.photos.length) await supabase.storage.from('media').remove(it.photos)
-    load()
+    try { await deleteItem(it); load() } catch (e) { setMsg({ kind: 'error', text: errMsg(e) }) }
   }
 
   if (!items) return <Spinner />
@@ -57,7 +52,7 @@ export default function MyItems() {
       ) : (
         <ul className="space-y-3">
           {shown.map((it) => {
-            const img = publicUrl(it.photos[0])
+            const img = it.thumb
             return (
               <li key={it.id} className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
                 <div className="h-20 w-full shrink-0 overflow-hidden rounded-xl bg-stone-100 sm:w-28">

@@ -1,12 +1,11 @@
 import { ImageOff, MapPin, Package } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { priceLabel } from '../lib/format'
-import { publicUrl } from '../lib/supabase'
 import type { Item } from '../lib/types'
 import { DestinyBadge } from './ui'
 
 export default function ItemCard({ item }: { item: Item }) {
-  const img = publicUrl(item.photos?.[0])
+  const img = item.thumb
   return (
     <Link to={`/annonces/${item.id}`} className="card group overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
       <div className="relative aspect-[4/3] overflow-hidden bg-stone-100">

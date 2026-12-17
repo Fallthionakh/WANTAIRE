@@ -2,34 +2,38 @@ import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Eye, ImageOff, MapP
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import ContactForm from '../components/ContactForm'
-import { Avatar, DestinyBadge, Empty, Spinner, StatusBadge } from '../components/ui'
+import { Avatar, DestinyBadge, Empty, Photo, Spinner, StatusBadge } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
-import { conditionLabel } from '../lib/constants'
+import { categoryName, conditionLabel } from '../lib/constants'
+import { getItem, getProfile, incrementViews } from '../lib/db'
 import { formatDate, priceLabel } from '../lib/format'
-import { publicUrl, supabase } from '../lib/supabase'
-import type { Item } from '../lib/types'
+import type { Item, Profile } from '../lib/types'
 
 export default function ItemDetail() {
   const { id } = useParams()
   const { user } = useAuth()
   const navigate = useNavigate()
   const [item, setItem] = useState<Item | null | undefined>(undefined)
+  const [owner, setOwner] = useState<Profile | null>(null)
   const [idx, setIdx] = useState(0)
   const [contact, setContact] = useState(false)
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (!id) return
-    supabase.from('items').select('*, categories(name, slug), profiles(id, full_name, avatar_url, city, created_at, phone)').eq('id', id).maybeSingle()
-      .then(({ data }) => setItem(data as Item | null))
-    supabase.rpc('increment_item_views', { p_item: id })
+    getItem(id).then((it) => {
+      setItem(it && it.status !== 'archive' ? it : it && it.owner_id === user?.uid ? it : null)
+      if (it) getProfile(it.owner_id).then(setOwner).catch(() => undefined)
+    }).catch(() => setItem(null))
+    incrementViews(id)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
   if (item === undefined) return <Spinner />
   if (item === null) return <div className="container-page py-16"><Empty title="Annonce introuvable"><Link to="/annonces" className="btn-primary mt-4">Voir les annonces</Link></Empty></div>
 
-  const photos = item.photos.map((p) => publicUrl(p)!)
-  const isOwner = user?.id === item.owner_id
+  const photos = item.photos
+  const isOwner = user?.uid === item.owner_id
   const share = async () => {
     const url = window.location.href
     if (navigator.share) { try { await navigator.share({ title: item.title, url }) } catch { /* annulé */ } }
@@ -38,7 +42,7 @@ export default function ItemDetail() {
 
   const details: [string, string][] = [
     ['Type', item.kind === 'bien' ? 'Bien' : 'Service'],
-    ['Catégorie', item.categories?.name ?? '—'],
+    ['Catégorie', categoryName(item.category_id)],
     ...(item.kind === 'bien' ? [['État', conditionLabel(item.condition)] as [string, string], ['Stock disponible', String(item.quantity)] as [string, string]] : []),
     ...(item.destiny === 'echanger' && item.exchange_wish ? [['Souhaité en échange', item.exchange_wish] as [string, string]] : []),
     ...(item.destiny === 'preter' && item.loan_max_days ? [['Durée max du prêt', `${item.loan_max_days} jours`] as [string, string]] : []),
@@ -51,7 +55,7 @@ export default function ItemDetail() {
         <div className="space-y-6">
           <div className="card overflow-hidden">
             <div className="relative aspect-[4/3] bg-stone-100">
-              {photos.length ? <img src={photos[idx]} alt={item.title} className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center text-stone-300"><ImageOff className="h-16 w-16" /></div>}
+              {photos.length ? <Photo key={photos[idx]} id={photos[idx]} fallback={idx === 0 ? item.thumb : null} alt={item.title} className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center text-stone-300"><ImageOff className="h-16 w-16" /></div>}
               {photos.length > 1 && (
                 <>
                   <button aria-label="Photo précédente" onClick={() => setIdx((idx - 1 + photos.length) % photos.length)} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 shadow"><ChevronLeft className="h-5 w-5" /></button>
@@ -61,7 +65,7 @@ export default function ItemDetail() {
             </div>
             {photos.length > 1 && (
               <div className="flex gap-2 overflow-x-auto p-3">
-                {photos.map((p, i) => <button key={p} onClick={() => setIdx(i)} className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border-2 ${i === idx ? 'border-brand-500' : 'border-transparent'}`}><img src={p} alt="" className="h-full w-full object-cover" /></button>)}
+                {photos.map((p, i) => <button key={p} onClick={() => setIdx(i)} className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border-2 ${i === idx ? 'border-brand-500' : 'border-transparent'}`}><Photo id={p} className="h-full w-full object-cover" /></button>)}
               </div>
             )}
           </div>
@@ -87,7 +91,7 @@ export default function ItemDetail() {
               <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4" />Publiée le {formatDate(item.created_at)}</p>
               <p className="flex items-center gap-2"><Eye className="h-4 w-4" />{item.views} vue{item.views > 1 ? 's' : ''}</p>
               {item.kind === 'bien' && <p className="flex items-center gap-2"><Package className="h-4 w-4" />{item.quantity} disponible{item.quantity > 1 ? 's' : ''}</p>}
-              {item.categories && <p className="flex items-center gap-2"><Tag className="h-4 w-4" />{item.categories.name}</p>}
+              <p className="flex items-center gap-2"><Tag className="h-4 w-4" />{categoryName(item.category_id)}</p>
             </div>
             {isOwner ? (
               <Link to={`/espace/annonces/${item.id}/modifier`} className="btn-outline w-full"><Pencil className="h-4 w-4" />Modifier mon annonce</Link>
@@ -96,13 +100,13 @@ export default function ItemDetail() {
             )}
             <button onClick={share} className="btn-ghost w-full"><Share2 className="h-4 w-4" />{copied ? 'Lien copié !' : 'Partager'}</button>
           </div>
-          {item.profiles && (
-            <Link to={`/membres/${item.profiles.id}`} className="card flex items-center gap-3 p-5 transition hover:border-brand-300">
-              <Avatar name={item.profiles.full_name} path={item.profiles.avatar_url} size={52} />
+          {owner && (
+            <Link to={`/membres/${owner.id}`} className="card flex items-center gap-3 p-5 transition hover:border-brand-300">
+              <Avatar name={owner.full_name} src={owner.avatar} size={52} />
               <div>
                 <p className="text-xs text-stone-500">Dépositaire</p>
-                <p className="font-semibold">{item.profiles.full_name}</p>
-                <p className="text-xs text-stone-500">{item.profiles.city ? `${item.profiles.city} · ` : ''}Membre depuis {formatDate(item.profiles.created_at)}</p>
+                <p className="font-semibold">{owner.full_name}</p>
+                <p className="text-xs text-stone-500">{owner.city ? `${owner.city} · ` : ''}Membre depuis {formatDate(owner.created_at)}</p>
               </div>
             </Link>
           )}
@@ -113,7 +117,7 @@ export default function ItemDetail() {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={() => setContact(false)}>
           <div className="w-full max-w-lg rounded-t-2xl bg-white p-6 sm:rounded-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Contacter le dépositaire">
             <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Contacter le dépositaire</h2><button onClick={() => setContact(false)} className="btn-ghost p-2" aria-label="Fermer"><X className="h-5 w-5" /></button></div>
-            <ContactForm itemId={item.id} itemTitle={item.title} onClose={() => setContact(false)} />
+            <ContactForm item={item} ownerName={owner?.full_name ?? 'Dépositaire'} onClose={() => setContact(false)} />
           </div>
         </div>
       )}

@@ -4,8 +4,8 @@ import { Link } from 'react-router-dom'
 import { Alert, DestinyBadge, Empty, Spinner, StatusBadge } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { MOVEMENTS, movementInfo } from '../../lib/constants'
-import { formatDate } from '../../lib/format'
-import { supabase } from '../../lib/supabase'
+import { addMovement, listItemsByOwner, listMovements } from '../../lib/db'
+import { errMsg, formatDate } from '../../lib/format'
 import type { Item, MovementType, StockMovement } from '../../lib/types'
 
 export default function Stock() {
@@ -20,14 +20,14 @@ export default function Stock() {
 
   const load = useCallback(() => {
     if (!user) return
-    supabase.from('items').select('*').eq('owner_id', user.id).eq('kind', 'bien').neq('status', 'archive').order('title').then(({ data }) => setItems((data as Item[]) ?? []))
+    listItemsByOwner(user.uid).then((d) => setItems(d.filter((i) => i.kind === 'bien').sort((a, b) => a.title.localeCompare(b.title)))).catch(() => setItems([]))
   }, [user])
   useEffect(load, [load])
 
   const open = async (it: Item, m: 'add' | 'history') => {
     setSelected(it); setMode(m); setError(''); setForm({ type: 'entree', qty: '1', note: '' })
-    const { data } = await supabase.from('stock_movements').select('*').eq('item_id', it.id).order('created_at', { ascending: false }).limit(100)
-    setHistory((data as StockMovement[]) ?? [])
+    setHistory([])
+    setHistory(await listMovements(it.id).catch(() => []))
   }
   const close = () => { setSelected(null); setMode(null) }
 
@@ -35,9 +35,10 @@ export default function Stock() {
     e.preventDefault()
     if (!selected || !user) return
     setError('')
-    const { error } = await supabase.from('stock_movements').insert({ item_id: selected.id, owner_id: user.id, movement_type: form.type, quantity: Number(form.qty), note: form.note.trim() || null })
-    if (error) return setError(error.message.replace(/^.*Stock insuffisant/, 'Stock insuffisant'))
-    close(); load()
+    try {
+      await addMovement(selected.id, user.uid, form.type, Number(form.qty), form.note.trim() || null)
+      close(); load()
+    } catch (err) { setError(errMsg(err)) }
   }
 
   if (!items) return <Spinner />

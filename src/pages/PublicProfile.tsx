@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom'
 import ItemCard from '../components/ItemCard'
 import { Avatar, Empty, Spinner } from '../components/ui'
 import { formatDate } from '../lib/format'
-import { supabase } from '../lib/supabase'
+import { getProfile, listItemsByOwner } from '../lib/db'
 import type { Item, Profile } from '../lib/types'
 
 export default function PublicProfile() {
@@ -14,9 +14,8 @@ export default function PublicProfile() {
 
   useEffect(() => {
     if (!id) return
-    supabase.from('profiles').select('*').eq('id', id).maybeSingle().then(({ data }) => setProfile(data as Profile | null))
-    supabase.from('items').select('*').eq('owner_id', id).neq('status', 'archive').order('created_at', { ascending: false })
-      .then(({ data }) => setItems((data as Item[]) ?? []))
+    getProfile(id).then(setProfile).catch(() => setProfile(null))
+    listItemsByOwner(id).then(setItems).catch(() => setItems([]))
   }, [id])
 
   if (profile === undefined) return <Spinner />
@@ -25,7 +24,7 @@ export default function PublicProfile() {
   return (
     <div className="container-page py-8">
       <div className="card flex flex-col items-center gap-5 p-8 text-center sm:flex-row sm:text-left">
-        <Avatar name={profile.full_name} path={profile.avatar_url} size={96} />
+        <Avatar name={profile.full_name} src={profile.avatar} size={96} />
         <div className="space-y-1">
           <h1 className="text-2xl font-bold">{profile.full_name}</h1>
           <div className="flex flex-wrap justify-center gap-4 text-sm text-stone-500 sm:justify-start">

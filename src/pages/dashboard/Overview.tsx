@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { Spinner } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { DESTINIES, STATUSES } from '../../lib/constants'
-import { supabase } from '../../lib/supabase'
+import { countUnread, listItemsByOwner } from '../../lib/db'
 import type { Item } from '../../lib/types'
 
 export default function Overview() {
@@ -14,10 +14,8 @@ export default function Overview() {
 
   useEffect(() => {
     if (!user) return
-    supabase.from('items').select('*').eq('owner_id', user.id).then(({ data }) => setItems((data as Item[]) ?? []))
-    supabase.from('messages').select('id', { count: 'exact', head: true })
-      .is('read_at', null).or(`sender_id.is.null,sender_id.neq.${user.id}`)
-      .then(({ count }) => setUnread(count ?? 0))
+    listItemsByOwner(user.uid, true).then(setItems).catch(() => setItems([]))
+    countUnread(user.uid).then(setUnread).catch(() => undefined)
   }, [user])
 
   if (!items) return <Spinner />

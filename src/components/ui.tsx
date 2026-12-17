@@ -1,8 +1,8 @@
-import { Loader2 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ImageOff, Loader2 } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { destinyInfo, statusInfo } from '../lib/constants'
 import { initials } from '../lib/format'
-import { publicUrl } from '../lib/supabase'
+import { getPhoto } from '../lib/db'
 import type { Destiny, ItemStatus } from '../lib/types'
 
 export function DestinyBadge({ destiny, className = '' }: { destiny: Destiny; className?: string }) {
@@ -15,8 +15,8 @@ export function StatusBadge({ status }: { status: ItemStatus }) {
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${s.cls}`}>{s.label}</span>
 }
 
-export function Avatar({ name, path, size = 40 }: { name?: string | null; path?: string | null; size?: number }) {
-  const url = publicUrl(path)
+export function Avatar({ name, src, size = 40 }: { name?: string | null; src?: string | null; size?: number }) {
+  const url = src
   return url ? (
     <img src={url} alt={name ?? ''} className="rounded-full object-cover" style={{ width: size, height: size }} />
   ) : (
@@ -58,4 +58,15 @@ export function Logo({ light = false }: { light?: boolean }) {
       </span>
     </span>
   )
+}
+
+export function Photo({ id, alt = '', className = '', fallback }: { id?: string | null; alt?: string; className?: string; fallback?: string | null }) {
+  const [src, setSrc] = useState<string | null>(fallback ?? null)
+  useEffect(() => {
+    let alive = true
+    if (id) getPhoto(id).then((d) => { if (alive && d) setSrc(d) })
+    return () => { alive = false }
+  }, [id])
+  if (!src) return <div className={`flex items-center justify-center bg-stone-100 text-stone-300 ${className}`}><ImageOff className="h-8 w-8" /></div>
+  return <img src={src} alt={alt} className={className} />
 }

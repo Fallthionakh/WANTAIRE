@@ -3,9 +3,9 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import ItemCard from '../components/ItemCard'
 import { Spinner } from '../components/ui'
-import { DESTINIES } from '../lib/constants'
-import { supabase } from '../lib/supabase'
-import type { Category, Destiny, Item } from '../lib/types'
+import { CATEGORIES, DESTINIES } from '../lib/constants'
+import { listItems } from '../lib/db'
+import type { Destiny, Item } from '../lib/types'
 
 const destinyIcons: Record<Destiny, typeof Gift> = { vendre: HandCoins, echanger: ArrowRightLeft, offrir: Gift, preter: Handshake, louer: KeyRound }
 const catIcons: Record<string, typeof Gift> = { Smartphone, Sofa, Shirt, Car, Home: HomeIcon, Wrench, BookOpen, HandHelping, Package }
@@ -13,13 +13,10 @@ const catIcons: Record<string, typeof Gift> = { Smartphone, Sofa, Shirt, Car, Ho
 export default function Home() {
   const [q, setQ] = useState('')
   const [items, setItems] = useState<Item[] | null>(null)
-  const [cats, setCats] = useState<Category[]>([])
   const navigate = useNavigate()
 
   useEffect(() => {
-    supabase.from('items').select('*').neq('status', 'archive').order('created_at', { ascending: false }).limit(8)
-      .then(({ data }) => setItems((data as Item[]) ?? []))
-    supabase.from('categories').select('*').order('position').then(({ data }) => setCats((data as Category[]) ?? []))
+    listItems(40).then((d) => setItems(d.slice(0, 8))).catch(() => setItems([]))
   }, [])
 
   const submit = (e: FormEvent) => {
@@ -79,8 +76,8 @@ export default function Home() {
       <section className="container-page mt-14">
         <h2 className="mb-5 text-2xl font-bold text-stone-900">Catégories</h2>
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-9">
-          {cats.map((c) => {
-            const Icon = catIcons[c.icon ?? 'Package'] ?? Package
+          {CATEGORIES.map((c) => {
+            const Icon = catIcons[c.icon] ?? Package
             return (
               <Link key={c.id} to={`/annonces?categorie=${c.id}`} className="card flex flex-col items-center gap-2 p-4 text-center text-sm font-medium transition hover:border-brand-300 hover:text-brand-700">
                 <Icon className="h-6 w-6 text-brand-600" />{c.name}

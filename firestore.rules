@@ -1,0 +1,132 @@
+rules_version = '2';
+// Règles de sécurité WANTAIRE
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function optStr(v, max) { return v == null || (v is string && v.size() <= max); }
+    function itemDoc(id) { return get(/databases/$(database)/documents/items/$(id)); }
+    function convPath(cid) { return /databases/$(database)/documents/conversations/$(cid); }
+
+    // ---------- Profils ----------
+    match /profiles/{userId} {
+      allow read: if true;
+      allow create: if signedIn() && uid() == userId && validProfile(request.resource.data);
+      allow update: if signedIn() && uid() == userId && validProfile(request.resource.data)
+        && request.resource.data.created_at == resource.data.created_at;
+      allow delete: if false;
+    }
+    function validProfile(d) {
+      return d.keys().hasOnly(['full_name','username','avatar','phone','city','bio','created_at'])
+        && str(d.full_name, 1, 120) && optStr(d.username, 40) && optStr(d.phone, 40)
+        && optStr(d.city, 120) && optStr(d.bio, 2000) && optStr(d.avatar, 200000);
+    }
+
+    // ---------- Annonces ----------
+    function validItem(d) {
+      return d.keys().hasOnly(['owner_id','kind','title','description','category_id','destiny','price','currency','rent_unit',
+          'exchange_wish','loan_max_days','condition','location','quantity','low_stock_threshold','status','photos','thumb',
+          'views','created_at','updated_at'])
+        && d.kind in ['bien','service']
+        && str(d.title, 3, 120) && optStr(d.description, 5000)
+        && d.category_id is string
+        && d.destiny in ['vendre','echanger','offrir','preter','louer']
+        && (d.price == null || (d.price is number && d.price >= 0))
+        && (!(d.destiny in ['vendre','louer']) || d.price is number)
+        && (d.destiny != 'louer' || d.rent_unit in ['heure','jour','semaine','mois'])
+        && (d.condition == null || d.condition in ['neuf','tres_bon','bon','usage'])
+        && d.quantity is int && d.quantity >= 0
+        && d.low_stock_threshold is int && d.low_stock_threshold >= 0
+        && d.status in ['disponible','reserve','indisponible','archive']
+        && d.photos is list && d.photos.size() <= 6
+        && optStr(d.thumb, 120000) && optStr(d.location, 120) && optStr(d.exchange_wish, 500);
+    }
+    match /items/{itemId} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.owner_id == uid()
+        && validItem(request.resource.data) && request.resource.data.views == 0;
+      // Le dépositaire modifie son annonce
+      allow update: if signedIn() && resource.data.owner_id == uid()
+        && request.resource.data.owner_id == resource.data.owner_id
+        && request.resource.data.views == resource.data.views
+        && validItem(request.resource.data);
+      // N'importe quel visiteur peut seulement incrémenter le compteur de vues
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
+        && request.resource.data.views == resource.data.views + 1;
+      allow delete: if signedIn() && resource.data.owner_id == uid();
+
+      // Mouvements de stock : visibles et créés uniquement par le dépositaire
+      match /movements/{movementId} {
+        allow read: if signedIn() && itemDoc(itemId).data.owner_id == uid();
+        allow create: if signedIn()
+          && request.resource.data.owner_id == uid()
+          && getAfter(/databases/$(database)/documents/items/$(itemId)).data.owner_id == uid()
+          && request.resource.data.movement_type in ['entree','sortie','ajustement','pret_sorti','retour_pret','location_sortie','retour_location']
+          && request.resource.data.quantity is int && request.resource.data.quantity >= 0
+          && request.resource.data.quantity_after == getAfter(/databases/$(database)/documents/items/$(itemId)).data.quantity
+          && optStr(request.resource.data.note, 500);
+        allow delete: if signedIn() && resource.data.owner_id == uid();
+        allow update: if false;
+      }
+    }
+
+    // ---------- Photos (compressées, stockées en base) ----------
+    match /photos/{photoId} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.owner_id == uid()
+        && request.resource.data.data is string && request.resource.data.data.size() < 900000;
+      allow delete: if signedIn() && resource.data.owner_id == uid();
+      allow update: if false;
+    }
+
+    // ---------- Messagerie ----------
+    match /conversations/{cid} {
+      allow get: if resource == null || (signedIn() && uid() in resource.data.participants);
+      allow list: if signedIn() && uid() in resource.data.participants;
+
+      allow create: if validConvCreate(cid, request.resource.data);
+      allow update: if signedIn() && uid() in resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last_message','last_message_at','unread_owner','unread_member']);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if signedIn() && uid() in get(convPath(cid)).data.participants;
+        allow create: if validMessage(cid, request.resource.data);
+        allow update, delete: if false;
+      }
+    }
+
+    function validConvCreate(cid, d) {
+      let item = itemDoc(d.item_id).data;
+      return d.owner_id == item.owner_id && item.status != 'archive'
+        && d.unread_owner == 1 && d.unread_member == 0
+        && str(d.last_message, 1, 140)
+        && (
+          // membre connecté : une conversation par annonce et par membre
+          (signedIn() && d.member_id == uid() && uid() != d.owner_id
+            && cid == d.item_id + '_' + uid()
+            && d.participants == [d.owner_id, uid()] && d.guest_email == null)
+          ||
+          // visiteur sans compte : nom + email obligatoires
+          (!signedIn() && d.member_id == null && d.participants == [d.owner_id]
+            && str(d.guest_name, 1, 120)
+            && d.guest_email is string && d.guest_email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') && d.guest_email.size() <= 200
+            && optStr(d.guest_phone, 40))
+        );
+    }
+    function validMessage(cid, d) {
+      let after = getAfter(convPath(cid)).data;
+      return str(d.body, 1, 4000)
+        && (
+          (signedIn() && d.sender_id == uid() && uid() in after.participants
+            && d.from_owner == (after.owner_id == uid()))
+          ||
+          // un visiteur ne peut écrire que le premier message, en même temps que la conversation
+          (!signedIn() && d.sender_id == null && d.from_owner == false
+            && !exists(convPath(cid)) && after.member_id == null)
+        );
+    }
+  }
+}

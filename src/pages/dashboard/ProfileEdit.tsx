@@ -3,37 +3,39 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Alert, Avatar } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
-import { supabase } from '../../lib/supabase'
+import { updateProfile } from '../../lib/db'
+import { errMsg } from '../../lib/format'
+import { compressImage } from '../../lib/images'
 
 export default function ProfileEdit() {
   const { user, profile, refreshProfile } = useAuth()
-  const [f, setF] = useState({ full_name: '', username: '', phone: '', city: '', bio: '', avatar_url: '' })
+  const [f, setF] = useState({ full_name: '', username: '', phone: '', city: '', bio: '', avatar: '' })
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    if (profile) setF({ full_name: profile.full_name ?? '', username: profile.username ?? '', phone: profile.phone ?? '', city: profile.city ?? '', bio: profile.bio ?? '', avatar_url: profile.avatar_url ?? '' })
+    if (profile) setF({ full_name: profile.full_name ?? '', username: profile.username ?? '', phone: profile.phone ?? '', city: profile.city ?? '', bio: profile.bio ?? '', avatar: profile.avatar ?? '' })
   }, [profile])
 
   const onAvatar = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file || !user) return
-    const path = `${user.id}/avatar-${Date.now()}.${file.name.split('.').pop() || 'jpg'}`
-    const { error } = await supabase.storage.from('media').upload(path, file, { contentType: file.type })
-    if (error) return setMsg({ kind: 'error', text: error.message })
-    setF((s) => ({ ...s, avatar_url: path }))
+    e.target.value = ''
+    try { const avatar = await compressImage(file, 240, 0.8, 150_000); setF((s) => ({ ...s, avatar })) }
+    catch (err) { setMsg({ kind: 'error', text: errMsg(err) }) }
   }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!user) return
     setBusy(true); setMsg(null)
-    const { error } = await supabase.from('profiles').update({
-      full_name: f.full_name.trim(), username: f.username.trim() || null, phone: f.phone.trim() || null,
-      city: f.city.trim() || null, bio: f.bio.trim() || null, avatar_url: f.avatar_url || null,
-    }).eq('id', user.id)
+    try {
+      await updateProfile(user.uid, {
+        full_name: f.full_name.trim(), username: f.username.trim() || null, phone: f.phone.trim() || null,
+        city: f.city.trim() || null, bio: f.bio.trim() || null, avatar: f.avatar || null,
+      })
+    } catch (err) { setBusy(false); return setMsg({ kind: 'error', text: errMsg(err) }) }
     setBusy(false)
-    if (error) return setMsg({ kind: 'error', text: error.code === '23505' ? 'Ce pseudo est déjà pris.' : error.message })
     await refreshProfile()
     setMsg({ kind: 'success', text: 'Profil enregistré.' })
   }
@@ -42,11 +44,11 @@ export default function ProfileEdit() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Mon profil</h1>
-        {user && <Link to={`/membres/${user.id}`} className="btn-outline"><ExternalLink className="h-4 w-4" />Voir mon profil public</Link>}
+        {user && <Link to={`/membres/${user.uid}`} className="btn-outline"><ExternalLink className="h-4 w-4" />Voir mon profil public</Link>}
       </div>
       <form onSubmit={submit} className="card space-y-5 p-6">
         <div className="flex items-center gap-4">
-          <Avatar name={f.full_name} path={f.avatar_url} size={80} />
+          <Avatar name={f.full_name} src={f.avatar} size={80} />
           <label className="btn-outline cursor-pointer"><Camera className="h-4 w-4" />Changer la photo<input type="file" accept="image/*" className="hidden" onChange={onAvatar} /></label>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

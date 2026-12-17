@@ -1,4 +1,4 @@
-import type { Condition, Destiny, ItemStatus, MovementType, RentUnit } from './types'
+import type { Category, Condition, Destiny, ItemStatus, MovementType, RentUnit } from './types'
 
 export const DESTINIES: { value: Destiny; label: string; verb: string; desc: string; badge: string; tile: string }[] = [
   { value: 'vendre', label: 'Vendre', verb: 'À vendre', desc: 'Cédez vos biens au juste prix', badge: 'bg-blue-100 text-blue-800', tile: 'from-blue-500 to-blue-600' },
@@ -42,3 +42,16 @@ export const MOVEMENTS: { value: MovementType; label: string; sign: '+' | '-' | 
   { value: 'ajustement', label: 'Ajustement (inventaire)', sign: '=' },
 ]
 export const movementInfo = (m: MovementType) => MOVEMENTS.find((x) => x.value === m)!
+
+export const CATEGORIES: Category[] = [
+  { id: 'electronique', name: 'Électronique', icon: 'Smartphone' },
+  { id: 'maison', name: 'Maison & Meubles', icon: 'Sofa' },
+  { id: 'vetements', name: 'Vêtements', icon: 'Shirt' },
+  { id: 'vehicules', name: 'Véhicules', icon: 'Car' },
+  { id: 'immobilier', name: 'Immobilier', icon: 'Home' },
+  { id: 'outils', name: 'Outils', icon: 'Wrench' },
+  { id: 'loisirs', name: 'Livres & Loisirs', icon: 'BookOpen' },
+  { id: 'services', name: 'Services', icon: 'HandHelping' },
+  { id: 'autres', name: 'Autres', icon: 'Package' },
+]
+export const categoryName = (id: string | null | undefined) => CATEGORIES.find((c) => c.id === id)?.name ?? '—'

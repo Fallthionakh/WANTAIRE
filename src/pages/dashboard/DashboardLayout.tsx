@@ -20,7 +20,7 @@ export default function DashboardLayout() {
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
         <aside className="space-y-3">
           <div className="card hidden items-center gap-3 p-4 lg:flex">
-            <Avatar name={profile?.full_name} path={profile?.avatar_url} size={44} />
+            <Avatar name={profile?.full_name} src={profile?.avatar} size={44} />
             <div className="min-w-0"><p className="truncate font-semibold">{profile?.full_name ?? 'Membre'}</p><p className="truncate text-xs text-stone-500">{user?.email}</p></div>
           </div>
           <nav className="card flex gap-1 overflow-x-auto p-2 lg:flex-col">

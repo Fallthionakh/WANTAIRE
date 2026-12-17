@@ -7,24 +7,22 @@ export type MovementType = 'entree' | 'sortie' | 'ajustement' | 'pret_sorti' | '
 
 export interface Profile {
   id: string
-  full_name: string | null
+  full_name: string
   username: string | null
-  avatar_url: string | null
+  avatar: string | null
   phone: string | null
   city: string | null
   bio: string | null
   created_at: string
 }
 
-export interface Category { id: number; name: string; slug: string; icon: string | null; position: number }
+export interface Category { id: string; name: string; icon: string }
 
-export interface Item {
-  id: string
-  owner_id: string
+export interface ItemInput {
   kind: ItemKind
   title: string
   description: string
-  category_id: number | null
+  category_id: string
   destiny: Destiny
   price: number | null
   currency: string
@@ -33,49 +31,54 @@ export interface Item {
   loan_max_days: number | null
   condition: Condition | null
   location: string | null
-  quantity: number
   low_stock_threshold: number
-  status: ItemStatus
   photos: string[]
+  thumb: string | null
+}
+
+export interface Item extends ItemInput {
+  id: string
+  owner_id: string
+  quantity: number
+  status: ItemStatus
   views: number
   created_at: string
   updated_at: string
-  categories?: Pick<Category, 'name' | 'slug'> | null
-  profiles?: Pick<Profile, 'id' | 'full_name' | 'avatar_url' | 'city' | 'created_at' | 'phone'> | null
 }
 
 export interface StockMovement {
   id: string
-  item_id: string
   owner_id: string
   movement_type: MovementType
   quantity: number
-  quantity_after: number | null
+  quantity_after: number
   note: string | null
   created_at: string
 }
 
 export interface Conversation {
   id: string
-  item_id: string | null
+  item_id: string
+  item_title: string
   owner_id: string
+  owner_name: string
   member_id: string | null
+  member_name: string | null
+  participants: string[]
   guest_name: string | null
   guest_email: string | null
   guest_phone: string | null
-  created_at: string
+  last_message: string
   last_message_at: string
-  items?: Pick<Item, 'id' | 'title' | 'photos'> | null
-  owner?: Pick<Profile, 'id' | 'full_name' | 'avatar_url'> | null
-  member?: Pick<Profile, 'id' | 'full_name' | 'avatar_url'> | null
+  unread_owner: number
+  unread_member: number
+  created_at: string
 }
 
 export interface Message {
   id: string
-  conversation_id: string
   sender_id: string | null
   from_owner: boolean
   body: string
-  read_at: string | null
   created_at: string
 }

@@ -1,12 +1,13 @@
 import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Package, Wrench, X } from 'lucide-react'
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Alert, DestinyBadge, Spinner } from '../../components/ui'
+import { Alert, DestinyBadge, Photo, Spinner } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
-import { CONDITIONS, DESTINIES, RENT_UNITS } from '../../lib/constants'
-import { priceLabel } from '../../lib/format'
-import { publicUrl, supabase } from '../../lib/supabase'
-import type { Category, Condition, Destiny, Item, ItemKind, RentUnit } from '../../lib/types'
+import { CATEGORIES as cats, CONDITIONS, DESTINIES, RENT_UNITS } from '../../lib/constants'
+import { createItem, deletePhoto, getItem, getPhoto, savePhoto, updateItem } from '../../lib/db'
+import { errMsg, priceLabel } from '../../lib/format'
+import { compressImage } from '../../lib/images'
+import type { Condition, Destiny, ItemInput, ItemKind, RentUnit } from '../../lib/types'
 
 interface FormState {
   kind: ItemKind; destiny: Destiny; title: string; description: string; category_id: string
@@ -21,7 +22,6 @@ export default function ItemForm() {
   const { user, profile } = useAuth()
   const navigate = useNavigate()
   const [f, setF] = useState<FormState>({ ...empty })
-  const [cats, setCats] = useState<Category[]>([])
   const [step, setStep] = useState(0)
   const [loading, setLoading] = useState(Boolean(id))
   const [uploading, setUploading] = useState(false)
@@ -29,22 +29,20 @@ export default function ItemForm() {
   const [error, setError] = useState('')
   const up = (patch: Partial<FormState>) => setF((s) => ({ ...s, ...patch }))
 
-  useEffect(() => { supabase.from('categories').select('*').order('position').then(({ data }) => setCats((data as Category[]) ?? [])) }, [])
   useEffect(() => { if (!id && profile?.city) up({ location: profile.city }) }, [id, profile?.city])
   useEffect(() => {
     if (!id) { setF((s) => ({ ...empty, location: s.location })); setStep(0); return }
-    supabase.from('items').select('*').eq('id', id).maybeSingle().then(({ data }) => {
-      const it = data as Item | null
-      if (!it || it.owner_id !== user?.id) { navigate('/espace/annonces'); return }
+    getItem(id).then((it) => {
+      if (!it || it.owner_id !== user?.uid) { navigate('/espace/annonces'); return }
       setF({
-        kind: it.kind, destiny: it.destiny, title: it.title, description: it.description, category_id: it.category_id ? String(it.category_id) : '',
+        kind: it.kind, destiny: it.destiny, title: it.title, description: it.description, category_id: it.category_id ?? '',
         price: it.price != null ? String(it.price) : '', rent_unit: it.rent_unit ?? 'jour', exchange_wish: it.exchange_wish ?? '',
         loan_max_days: it.loan_max_days ? String(it.loan_max_days) : '', condition: it.condition ?? '', location: it.location ?? '',
         quantity: String(it.quantity), low_stock_threshold: String(it.low_stock_threshold), photos: it.photos,
       })
       setLoading(false)
     })
-  }, [id, user?.id, navigate])
+  }, [id, user?.uid, navigate])
 
   const needsPrice = f.destiny === 'vendre' || f.destiny === 'louer'
 
@@ -66,46 +64,46 @@ export default function ItemForm() {
     setUploading(true); setError('')
     const paths: string[] = []
     for (const file of files) {
-      if (file.size > 5 * 1024 * 1024) { setError(`${file.name} dépasse 5 Mo.`); continue }
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
-      const path = `${user.id}/${crypto.randomUUID()}.${ext}`
-      const { error } = await supabase.storage.from('media').upload(path, file, { contentType: file.type })
-      if (error) setError(error.message); else paths.push(path)
+      if (file.size > 15 * 1024 * 1024) { setError(`${file.name} dépasse 15 Mo.`); continue }
+      try {
+        const data = await compressImage(file, 1280, 0.75)
+        paths.push(await savePhoto(user.uid, data))
+      } catch (err) { setError(errMsg(err)) }
     }
     setF((s) => ({ ...s, photos: [...s.photos, ...paths] }))
     setUploading(false)
   }
   const removePhoto = async (p: string) => {
     up({ photos: f.photos.filter((x) => x !== p) })
-    if (!id) await supabase.storage.from('media').remove([p])
+    if (!id) await deletePhoto(p).catch(() => undefined)
   }
 
   const save = async () => {
     const e = validate(2); if (e) return setError(e)
     if (!user) return
     setSaving(true); setError('')
-    const payload = {
-      kind: f.kind, destiny: f.destiny, title: f.title.trim(), description: f.description.trim(),
-      category_id: Number(f.category_id), price: needsPrice ? Number(f.price) : null,
+    let thumb: string | null = null
+    if (f.photos[0]) {
+      const full = await getPhoto(f.photos[0])
+      if (full) thumb = await compressImage(full, 480, 0.7, 110_000).catch(() => null)
+    }
+    const payload: ItemInput = {
+      kind: f.kind, destiny: f.destiny, title: f.title.trim(), description: f.description.trim(), currency: 'FCFA', thumb,
+      category_id: f.category_id, price: needsPrice ? Number(f.price) : null,
       rent_unit: f.destiny === 'louer' ? f.rent_unit : null, exchange_wish: f.destiny === 'echanger' ? f.exchange_wish.trim() || null : null,
       loan_max_days: f.destiny === 'preter' && f.loan_max_days ? Number(f.loan_max_days) : null,
       condition: f.kind === 'bien' && f.condition ? f.condition : null, location: f.location.trim() || null,
-      low_stock_threshold: Number(f.low_stock_threshold || 0), photos: f.photos,
+      low_stock_threshold: Math.max(0, Math.floor(Number(f.low_stock_threshold || 0))), photos: f.photos,
     }
-    if (id) {
-      const { error } = await supabase.from('items').update(payload).eq('id', id)
-      setSaving(false)
-      if (error) return setError(error.message)
-      return navigate(`/annonces/${id}`)
-    }
-    const qty = f.kind === 'bien' ? Number(f.quantity) : 1
-    const { data, error } = await supabase.from('items').insert({ ...payload, owner_id: user.id, quantity: f.kind === 'bien' ? 0 : 1, status: 'disponible' }).select('id').single()
-    if (error || !data) { setSaving(false); return setError(error?.message ?? 'Erreur') }
-    if (f.kind === 'bien' && qty > 0) {
-      await supabase.from('stock_movements').insert({ item_id: data.id, owner_id: user.id, movement_type: 'entree', quantity: qty, note: 'Stock initial' })
-    }
-    setSaving(false)
-    navigate(`/annonces/${data.id}`)
+    try {
+      if (id) {
+        await updateItem(id, payload)
+        return navigate(`/annonces/${id}`)
+      }
+      const qty = f.kind === 'bien' ? Math.floor(Number(f.quantity)) : 1
+      const newId = await createItem(user.uid, payload, qty)
+      navigate(`/annonces/${newId}`)
+    } catch (err) { setError(errMsg(err)) } finally { setSaving(false) }
   }
 
   if (loading) return <Spinner />
@@ -185,7 +183,7 @@ export default function ItemForm() {
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
                 {f.photos.map((p, i) => (
                   <div key={p} className="relative aspect-square overflow-hidden rounded-xl bg-stone-100">
-                    <img src={publicUrl(p)!} alt="" className="h-full w-full object-cover" />
+                    <Photo id={p} className="h-full w-full object-cover" />
                     {i === 0 && <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 text-[10px] text-white">Principale</span>}
                     <button type="button" onClick={() => removePhoto(p)} className="absolute right-1 top-1 rounded-full bg-white/90 p-1" aria-label="Retirer"><X className="h-3.5 w-3.5" /></button>
                   </div>
@@ -200,7 +198,7 @@ export default function ItemForm() {
             </div>
             <div className="rounded-2xl bg-stone-50 p-5">
               <p className="mb-2 text-sm font-semibold text-stone-500">Récapitulatif</p>
-              <div className="flex flex-wrap items-center gap-2"><DestinyBadge destiny={f.destiny} /><span className="text-sm text-stone-600">{f.kind === 'bien' ? 'Bien' : 'Service'} · {cats.find((c) => String(c.id) === f.category_id)?.name}</span></div>
+              <div className="flex flex-wrap items-center gap-2"><DestinyBadge destiny={f.destiny} /><span className="text-sm text-stone-600">{f.kind === 'bien' ? 'Bien' : 'Service'} · {cats.find((c) => c.id === f.category_id)?.name}</span></div>
               <p className="mt-2 text-lg font-bold">{f.title}</p>
               <p className="font-semibold text-brand-700">{priceLabel({ destiny: f.destiny, price: f.price === '' ? null : Number(f.price), currency: 'FCFA', rent_unit: f.rent_unit, loan_max_days: f.loan_max_days ? Number(f.loan_max_days) : null })}</p>
               {f.kind === 'bien' && <p className="text-sm text-stone-600">Quantité : {f.quantity}</p>}

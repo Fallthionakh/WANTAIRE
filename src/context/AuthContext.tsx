@@ -1,6 +1,6 @@
 import { onAuthStateChanged, signOut as fbSignOut, type User } from 'firebase/auth'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { getProfile } from '../lib/db'
+import { createProfile, getProfile } from '../lib/db'
 import { auth } from '../lib/firebase'
 import type { Profile } from '../lib/types'
 
@@ -20,7 +20,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   const loadProfile = useCallback(async (uid: string | undefined) => {
-    setProfile(uid ? await getProfile(uid).catch(() => null) : null)
+    if (!uid) return setProfile(null)
+    let p = await getProfile(uid).catch(() => null)
+    const u = auth.currentUser
+    // Compte créé mais profil absent (coupure pendant l'inscription) : on le crée
+    if (!p && u && u.uid === uid) {
+      await createProfile(uid, { full_name: u.displayName || u.email?.split('@')[0] || 'Membre', phone: null, city: null }).catch(() => undefined)
+      p = await getProfile(uid).catch(() => null)
+    }
+    setProfile(p)
   }, [])
 
   useEffect(() => onAuthStateChanged(auth, async (u) => {

@@ -1,4 +1,4 @@
-import { ImageOff, Loader2 } from 'lucide-react'
+import { Eye, EyeOff, ImageOff, Loader2 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { destinyInfo, statusInfo } from '../lib/constants'
 import { initials } from '../lib/format'
@@ -69,4 +69,17 @@ export function Photo({ id, alt = '', className = '', fallback }: { id?: string 
   }, [id])
   if (!src) return <div className={`flex items-center justify-center bg-stone-100 text-stone-300 ${className}`}><ImageOff className="h-8 w-8" /></div>
   return <img src={src} alt={alt} className={className} />
+}
+
+export function PasswordInput({ id, value, onChange, autoComplete, minLength }: { id: string; value: string; onChange: (v: string) => void; autoComplete?: string; minLength?: number }) {
+  const [show, setShow] = useState(false)
+  return (
+    <div className="relative">
+      <input id={id} type={show ? 'text' : 'password'} required minLength={minLength} autoComplete={autoComplete} className="input pr-11" value={value} onChange={(e) => onChange(e.target.value)} />
+      <button type="button" onClick={() => setShow(!show)} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-stone-500 hover:text-stone-800"
+        aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} title={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>
+        {show ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+      </button>
+    </div>
+  )
 }

@@ -48,11 +48,12 @@ export function errMsg(err: unknown): string {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found': return 'Email ou mot de passe incorrect.'
-    case 'auth/email-already-in-use': return 'Un compte existe déjà avec cet email.'
+    case 'auth/email-already-in-use': return 'Un compte existe déjà avec cet email : utilisez « Se connecter » (ou « Mot de passe oublié »).'
     case 'auth/weak-password': return 'Le mot de passe doit contenir au moins 6 caractères.'
     case 'auth/invalid-email': return 'Adresse email invalide.'
     case 'auth/too-many-requests': return 'Trop de tentatives, réessayez dans quelques minutes.'
+    case 'auth/network-request-failed': return "Impossible de joindre le serveur. Vérifiez votre connexion internet (ou désactivez un bloqueur de publicités / VPN) puis réessayez."
     case 'auth/operation-not-allowed': return "La connexion par email n'est pas activée dans Firebase."
   }
-  return e?.message ?? String(err)
+  return (e?.message ?? String(err)).replace(/^Firebase:\s*/, '')
 }

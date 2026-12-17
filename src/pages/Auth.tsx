@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { Alert, Logo } from '../components/ui'
+import { Alert, Logo, PasswordInput } from '../components/ui'
 import { confirmPasswordReset, createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, updateProfile as updateAuthProfile } from 'firebase/auth'
 import { createProfile } from '../lib/db'
 import { auth } from '../lib/firebase'
@@ -20,6 +20,15 @@ function AuthCard({ title, subtitle, children }: { title: string; subtitle?: Rea
   )
 }
 
+// Réessaie une fois après une coupure réseau passagère
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  try { return await fn() } catch (err) {
+    if ((err as { code?: string }).code !== 'auth/network-request-failed') throw err
+    await new Promise((r) => setTimeout(r, 1500))
+    return fn()
+  }
+}
+
 export function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -31,7 +40,7 @@ export function Login() {
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError('')
     try {
-      await signInWithEmailAndPassword(auth, email.trim(), password)
+      await withRetry(() => signInWithEmailAndPassword(auth, email.trim(), password))
       navigate(from, { replace: true })
     } catch (err) { setError(errMsg(err)) } finally { setBusy(false) }
   }
@@ -39,7 +48,7 @@ export function Login() {
     <AuthCard title="Connexion" subtitle={<>Pas encore membre ? <Link to="/inscription" className="font-semibold text-brand-700">Créer un compte</Link></>}>
       <form onSubmit={submit} className="space-y-4">
         <div><label className="label" htmlFor="email">Email</label><input id="email" type="email" required autoComplete="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-        <div><label className="label" htmlFor="pw">Mot de passe</label><input id="pw" type="password" required autoComplete="current-password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+        <div><label className="label" htmlFor="pw">Mot de passe</label><PasswordInput id="pw" autoComplete="current-password" value={password} onChange={setPassword} /></div>
         {error && <Alert>{error}</Alert>}
         <button disabled={busy} className="btn-primary w-full">{busy ? 'Connexion…' : 'Se connecter'}</button>
         <p className="text-center text-sm"><Link to="/mot-de-passe-oublie" className="text-brand-700 hover:underline">Mot de passe oublié ?</Link></p>
@@ -58,9 +67,9 @@ export function Register() {
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError('')
     try {
-      const cred = await createUserWithEmailAndPassword(auth, f.email.trim(), f.password)
+      const cred = await withRetry(() => createUserWithEmailAndPassword(auth, f.email.trim(), f.password))
       await updateAuthProfile(cred.user, { displayName: f.full_name.trim() })
-      await createProfile(cred.user.uid, { full_name: f.full_name.trim(), phone: f.phone.trim() || null, city: f.city.trim() || null })
+      await withRetry(() => createProfile(cred.user.uid, { full_name: f.full_name.trim(), phone: f.phone.trim() || null, city: f.city.trim() || null }))
       await refreshProfile()
       navigate('/espace', { replace: true })
     } catch (err) { setError(errMsg(err)) } finally { setBusy(false) }
@@ -74,7 +83,7 @@ export function Register() {
           <div><label className="label" htmlFor="ph">Téléphone</label><input id="ph" type="tel" className="input" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
           <div><label className="label" htmlFor="ci">Ville / quartier</label><input id="ci" className="input" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></div>
         </div>
-        <div><label className="label" htmlFor="pw2">Mot de passe * (6 caractères min.)</label><input id="pw2" type="password" minLength={6} required autoComplete="new-password" className="input" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
+        <div><label className="label" htmlFor="pw2">Mot de passe * (6 caractères min.)</label><PasswordInput id="pw2" minLength={6} autoComplete="new-password" value={f.password} onChange={(v) => setF({ ...f, password: v })} /></div>
         {error && <Alert>{error}</Alert>}
         <button disabled={busy} className="btn-primary w-full">{busy ? 'Création…' : 'Créer mon compte'}</button>
       </form>
@@ -122,7 +131,7 @@ export function ResetPassword() {
   return (
     <AuthCard title="Nouveau mot de passe">
       <form onSubmit={submit} className="space-y-4">
-        <div><label className="label" htmlFor="np">Nouveau mot de passe</label><input id="np" type="password" minLength={6} required className="input" value={pw} onChange={(e) => setPw(e.target.value)} /></div>
+        <div><label className="label" htmlFor="np">Nouveau mot de passe</label><PasswordInput id="np" minLength={6} autoComplete="new-password" value={pw} onChange={setPw} /></div>
         {error && <Alert>{error}</Alert>}
         <button className="btn-primary w-full">Enregistrer</button>
       </form>

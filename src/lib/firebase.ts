@@ -3,19 +3,21 @@ import { connectAuthEmulator, getAuth } from 'firebase/auth'
 import { connectFirestoreEmulator, initializeFirestore } from 'firebase/firestore'
 
 const env = import.meta.env
+// Configuration web du projet Firebase « wantaire » (valeurs publiques, pas des secrets).
+// Peut être remplacée par les variables VITE_FIREBASE_* d'un fichier .env.
 const config = {
-  apiKey: env.VITE_FIREBASE_API_KEY as string | undefined,
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined,
-  projectId: env.VITE_FIREBASE_PROJECT_ID as string | undefined,
-  appId: env.VITE_FIREBASE_APP_ID as string | undefined,
-  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined,
+  apiKey: (env.VITE_FIREBASE_API_KEY as string | undefined) || 'AIzaSyAT7XTkSQ-ozGlJpeTk4EXn2BOkDz9TfBA',
+  authDomain: (env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined) || 'wantaire.firebaseapp.com',
+  projectId: (env.VITE_FIREBASE_PROJECT_ID as string | undefined) || 'wantaire',
+  appId: (env.VITE_FIREBASE_APP_ID as string | undefined) || '1:641813416434:web:0e99b7e4f3ce656e3bc36b',
+  messagingSenderId: (env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined) || '641813416434',
 }
 const useEmulators = env.VITE_USE_EMULATORS === '1'
 
 export const firebaseConfigured = Boolean(config.apiKey && config.projectId) || useEmulators
 
 export const app = initializeApp(
-  config.apiKey && config.projectId ? config : { apiKey: 'demo-key', projectId: 'demo-wantaire', authDomain: 'demo-wantaire.firebaseapp.com', appId: 'demo' },
+  useEmulators ? { apiKey: 'demo-key', projectId: 'demo-wantaire', authDomain: 'demo-wantaire.firebaseapp.com', appId: 'demo' } : config,
 )
 export const auth = getAuth(app)
 auth.languageCode = 'fr'

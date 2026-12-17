@@ -17,14 +17,13 @@ Plateforme où chacun déclare ses biens et services pour les **vendre, échange
 1. Sur [console.firebase.google.com](https://console.firebase.google.com), créez un projet (Google Analytics facultatif).
 2. **Authentication** > Commencer > activez **Adresse e-mail/Mot de passe**.
 3. **Firestore Database** > Créer une base de données > emplacement `eur3` (Europe) > mode production.
-4. **Paramètres du projet** > Vos applications > ajoutez une application **Web** (`</>`), puis copiez la configuration dans un fichier `.env` (voir `.env.example`).
+4. La configuration web du projet `wantaire` est déjà dans `src/lib/firebase.ts` (pour un autre projet, utilisez un `.env`, voir `.env.example`, et modifiez `.firebaserc`).
 5. Déployez les règles et le site :
 
 ```bash
 npm install
 npx firebase login
-npx firebase use --add        # choisissez votre projet
-npm run deploy                # règles Firestore + site sur https://<projet>.web.app
+npm run deploy                # règles Firestore + site sur https://wantaire.web.app
 ```
 
 ## Développement local

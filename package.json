@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-wantaire",
     "test:rules": "node tests/rules.test.mjs",
-    "deploy": "npm run build && firebase deploy"
+    "deploy": "npm run build && firebase deploy --only firestore,hosting"
   },
   "dependencies": {
     "firebase": "^13.5.1",

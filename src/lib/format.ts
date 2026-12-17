@@ -14,7 +14,7 @@ export function priceLabel(item: Pick<Item, 'destiny' | 'price' | 'currency' | '
       return item.price != null ? `${formatMoney(item.price, item.currency)} ${per}` : 'Prix sur demande'
     }
     case 'offrir':
-      return 'Gratuit'
+      return 'À donner'
     case 'echanger':
       return 'À échanger'
     case 'preter':

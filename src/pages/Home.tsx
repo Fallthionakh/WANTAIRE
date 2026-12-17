@@ -32,7 +32,7 @@ export default function Home() {
           <h1 className="max-w-3xl text-4xl font-extrabold leading-tight sm:text-5xl">
             Ce dont vous n'avez plus besoin est ce que quelqu'un <span className="text-accent-400">cherche</span>.
           </h1>
-          <p className="mt-4 max-w-2xl text-lg text-brand-50">Vendez, échangez, offrez, prêtez ou louez vos biens et services. Gratuit, simple et local.</p>
+          <p className="mt-4 max-w-2xl text-lg text-brand-50">Vendez, échangez, offrez, prêtez ou louez vos biens et services, simplement et près de chez vous.</p>
           <form onSubmit={submit} className="mt-8 flex max-w-2xl flex-col gap-2 rounded-2xl bg-white p-2 shadow-xl sm:flex-row">
             <div className="flex flex-1 items-center gap-2 px-3">
               <Search className="h-5 w-5 text-stone-400" />
@@ -90,7 +90,7 @@ export default function Home() {
       <section className="container-page mt-14">
         <div className="card grid gap-6 p-8 sm:grid-cols-3">
           {[
-            ['1. Créez votre profil', 'Inscription gratuite en une minute.'],
+            ['1. Créez votre profil', 'Inscription en une minute.'],
             ['2. Déclarez votre bien', 'Photos, description, prix et destinée : vendre, échanger, offrir, prêter ou louer.'],
             ['3. Échangez avec les intéressés', 'Recevez les messages et suivez votre stock depuis votre espace.'],
           ].map(([t, d]) => (

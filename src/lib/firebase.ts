@@ -12,7 +12,8 @@ const config = {
   appId: (env.VITE_FIREBASE_APP_ID as string | undefined) || '1:641813416434:web:0e99b7e4f3ce656e3bc36b',
   messagingSenderId: (env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined) || '641813416434',
 }
-const useEmulators = env.VITE_USE_EMULATORS === '1'
+// Les émulateurs ne sont jamais utilisés dans une version de production
+const useEmulators = env.DEV && env.VITE_USE_EMULATORS === '1'
 
 export const firebaseConfigured = Boolean(config.apiKey && config.projectId) || useEmulators
 

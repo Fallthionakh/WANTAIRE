@@ -31,7 +31,7 @@ npm run deploy                # règles Firestore + site sur https://wantaire.we
 ```bash
 npm install
 npm run emulators             # dans un terminal (Java 21+ requis)
-echo "VITE_USE_EMULATORS=1" > .env.local
+echo "VITE_USE_EMULATORS=1" > .env.development.local
 npm run dev                   # http://localhost:5173
 npm run test:rules            # vérifie les règles de sécurité
 ```

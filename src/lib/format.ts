@@ -57,3 +57,17 @@ export function errMsg(err: unknown): string {
   }
   return (e?.message ?? String(err)).replace(/^Firebase:\s*/, '')
 }
+
+// Numéro au format international pour WhatsApp (par défaut Sénégal, +221)
+export function waNumber(phone: string) {
+  let d = phone.replace(/[^\d+]/g, '')
+  if (d.startsWith('+')) d = d.slice(1)
+  else if (d.startsWith('00')) d = d.slice(2)
+  else if (/^[37]\d{8}$/.test(d)) d = `221${d}`
+  return d.replace(/\D/g, '')
+}
+export function formatPhone(phone: string) {
+  const d = phone.replace(/\D/g, '')
+  if (/^[37]\d{8}$/.test(d)) return `${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5, 7)} ${d.slice(7)}`
+  return phone
+}

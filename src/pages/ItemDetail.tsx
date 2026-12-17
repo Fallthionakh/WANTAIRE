@@ -1,6 +1,7 @@
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Eye, ImageOff, MapPin, MessageSquare, Package, Pencil, Share2, Tag, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import ContactButtons from '../components/ContactButtons'
 import ContactForm from '../components/ContactForm'
 import { Avatar, DestinyBadge, Empty, Photo, Spinner, StatusBadge } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
@@ -94,9 +95,15 @@ export default function ItemDetail() {
               <p className="flex items-center gap-2"><Tag className="h-4 w-4" />{categoryName(item.category_id)}</p>
             </div>
             {isOwner ? (
-              <Link to={`/espace/annonces/${item.id}/modifier`} className="btn-outline w-full"><Pencil className="h-4 w-4" />Modifier mon annonce</Link>
+              <>
+                <Link to={`/espace/annonces/${item.id}/modifier`} className="btn-outline w-full"><Pencil className="h-4 w-4" />Modifier mon annonce</Link>
+                {owner && !owner.phone && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">Ajoutez votre téléphone dans <Link to="/espace/profil" className="font-semibold underline">Mon profil</Link> pour que les visiteurs puissent vous appeler ou vous écrire sur WhatsApp.</p>}
+              </>
             ) : (
-              <button onClick={() => setContact(true)} className="btn-primary w-full py-3 text-base"><MessageSquare className="h-5 w-5" />Contacter le dépositaire</button>
+              <>
+                <ContactButtons phone={owner?.phone} ownerName={owner?.full_name ?? 'Le dépositaire'} itemTitle={item.title} />
+                <button onClick={() => setContact(true)} className="btn-primary w-full py-3 text-base"><MessageSquare className="h-5 w-5" />Envoyer un message</button>
+              </>
             )}
             <button onClick={share} className="btn-ghost w-full"><Share2 className="h-4 w-4" />{copied ? 'Lien copié !' : 'Partager'}</button>
           </div>

@@ -23,13 +23,13 @@ export default function Layout() {
       <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/90 backdrop-blur">
         <div className="container-page flex h-16 items-center justify-between gap-4">
           <Link to="/" onClick={() => setOpen(false)}><Logo /></Link>
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav className="hidden items-center gap-1 lg:flex">
             <NavLink to="/annonces" end className={navCls}>Toutes les annonces</NavLink>
             {DESTINIES.map((d) => (
               <Link key={d.value} to={`/annonces?destinee=${d.value}`} className="rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100">{d.label}</Link>
             ))}
           </nav>
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden items-center gap-2 lg:flex">
             {user ? (
               <>
                 <Link to="/espace/declarer" className="btn-accent"><Plus className="h-4 w-4" />Déclarer</Link>
@@ -45,12 +45,12 @@ export default function Layout() {
               </>
             )}
           </div>
-          <button className="btn-ghost p-2 md:hidden" onClick={() => setOpen(!open)} aria-label="Menu">
+          <button className="btn-ghost p-2 lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu">
             {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
         </div>
         {open && (
-          <div className="border-t border-stone-200 bg-white md:hidden">
+          <div className="border-t border-stone-200 bg-white lg:hidden">
             <div className="container-page flex flex-col gap-1 py-3" onClick={() => setOpen(false)}>
               <Link to="/annonces" className="rounded-lg px-3 py-2 font-medium hover:bg-stone-100">Toutes les annonces</Link>
               {DESTINIES.map((d) => (

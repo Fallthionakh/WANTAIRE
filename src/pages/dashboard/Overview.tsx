@@ -39,7 +39,7 @@ export default function Overview() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map(({ label, value, icon: Icon, to }) => (
           <Link key={label} to={to} className="card p-5 transition hover:border-brand-300">
-            <Icon className="h-5 w-5 text-brand-600" /><p className="mt-3 text-3xl font-extrabold">{value}</p><p className="text-sm text-stone-500">{label}</p>
+            <Icon className="h-5 w-5 text-brand-600" /><p className="mt-3 text-3xl font-bold">{value}</p><p className="text-sm text-stone-500">{label}</p>
           </Link>
         ))}
       </div>

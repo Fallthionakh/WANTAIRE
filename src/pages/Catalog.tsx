@@ -81,7 +81,7 @@ export default function Catalog() {
         ))}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[260px_1fr]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <aside className={`${showFilters ? 'block' : 'hidden'} card h-fit space-y-4 p-5 lg:block`}>
           <div><label className="label">Catégorie</label>
             <select className="input" value={get('categorie')} onChange={(e) => set('categorie', e.target.value)}>
@@ -106,7 +106,7 @@ export default function Catalog() {
           <button className="btn-ghost w-full" onClick={() => setParams(new URLSearchParams())}>Réinitialiser les filtres</button>
         </aside>
 
-        <div>
+        <div className="min-w-0">
           <div className="mb-4 flex items-center justify-between text-sm text-stone-600">
             <span>{items ? `${count} annonce${count > 1 ? 's' : ''}` : ''}</span>
             <select className="input w-auto" value={get('tri') || 'recent'} onChange={(e) => set('tri', e.target.value === 'recent' ? '' : e.target.value)} aria-label="Trier">

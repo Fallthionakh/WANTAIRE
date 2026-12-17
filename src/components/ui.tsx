@@ -53,7 +53,7 @@ export function Logo({ light = false }: { light?: boolean }) {
   return (
     <span className="flex items-center gap-2">
       <img src="/favicon.svg" alt="" className="h-8 w-8" />
-      <span className={`text-xl font-extrabold tracking-tight ${light ? 'text-white' : 'text-stone-900'}`}>
+      <span className={`text-xl font-bold tracking-tight ${light ? 'text-white' : 'text-stone-900'}`}>
         WANT<span className="text-brand-600">AIRE</span>
       </span>
     </span>

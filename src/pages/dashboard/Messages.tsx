@@ -26,8 +26,8 @@ export default function Messages() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Messages</h1>
-      <div className="card grid min-h-[60vh] overflow-hidden md:grid-cols-[300px_1fr]">
-        <div className={`${convId ? 'hidden md:block' : ''} border-r border-stone-200`}>
+      <div className="card grid min-h-[60vh] grid-cols-1 overflow-hidden md:grid-cols-[300px_minmax(0,1fr)]">
+        <div className={`${convId ? 'hidden md:block' : ''} min-w-0 border-r border-stone-200`}>
           <div className="flex gap-1 border-b border-stone-200 p-2">
             {(['recus', 'envoyes'] as const).map((t) => (
               <button key={t} onClick={() => setTab(t)} className={`flex-1 rounded-lg py-1.5 text-sm font-medium ${tab === t ? 'bg-brand-50 text-brand-700' : 'text-stone-600'}`}>

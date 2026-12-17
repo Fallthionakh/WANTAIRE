@@ -52,8 +52,8 @@ export default function ItemDetail() {
   return (
     <div className="container-page py-6">
       <button onClick={() => navigate(-1)} className="btn-ghost -ml-3 mb-3"><ArrowLeft className="h-4 w-4" />Retour</button>
-      <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
+        <div className="order-1 min-w-0 lg:col-start-1 lg:row-start-1">
           <div className="card overflow-hidden">
             <div className="relative aspect-[4/3] bg-stone-100">
               {photos.length ? <Photo key={photos[idx]} id={photos[idx]} fallback={idx === 0 ? item.thumb : null} alt={item.title} className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center text-stone-300"><ImageOff className="h-16 w-16" /></div>}
@@ -70,6 +70,8 @@ export default function ItemDetail() {
               </div>
             )}
           </div>
+        </div>
+        <div className="order-3 min-w-0 space-y-6 lg:col-start-1 lg:row-start-2">
           <div className="card p-6">
             <h2 className="mb-3 text-lg font-bold">Description</h2>
             <p className="whitespace-pre-line text-stone-700">{item.description || 'Aucune description.'}</p>
@@ -82,11 +84,11 @@ export default function ItemDetail() {
           </div>
         </div>
 
-        <div className="space-y-4 lg:sticky lg:top-20 lg:h-fit">
+        <div className="order-2 space-y-4 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-fit">
           <div className="card space-y-4 p-6">
             <div className="flex flex-wrap items-center gap-2"><DestinyBadge destiny={item.destiny} />{item.status !== 'disponible' && <StatusBadge status={item.status} />}</div>
             <h1 className="text-2xl font-bold text-stone-900">{item.title}</h1>
-            <p className="text-3xl font-extrabold text-brand-700">{priceLabel(item)}</p>
+            <p className="text-3xl font-bold text-brand-700">{priceLabel(item)}</p>
             <div className="space-y-1.5 text-sm text-stone-600">
               <p className="flex items-center gap-2"><MapPin className="h-4 w-4" />{item.location || 'Lieu non précisé'}</p>
               <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4" />Publiée le {formatDate(item.created_at)}</p>
@@ -101,8 +103,8 @@ export default function ItemDetail() {
               </>
             ) : (
               <>
-                <ContactButtons phone={owner?.phone} ownerName={owner?.full_name ?? 'Le dépositaire'} itemTitle={item.title} />
                 <button onClick={() => setContact(true)} className="btn-primary w-full py-3 text-base"><MessageSquare className="h-5 w-5" />Envoyer un message</button>
+                <ContactButtons phone={owner?.phone} ownerName={owner?.full_name ?? 'Le dépositaire'} itemTitle={item.title} />
               </>
             )}
             <button onClick={share} className="btn-ghost w-full"><Share2 className="h-4 w-4" />{copied ? 'Lien copié !' : 'Partager'}</button>

@@ -10,19 +10,38 @@ function WhatsAppIcon({ className = '' }: { className?: string }) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
+export function isMobileDevice() {
+  return typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024)
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function contactLinks(phone: string, ownerName: string, itemTitle: string) {
+  const text = encodeURIComponent(`Bonjour ${ownerName}, je vous contacte au sujet de votre annonce « ${itemTitle} » sur WANTAIRE : ${window.location.href}`)
+  return { tel: `tel:${phone.replace(/[^\d+]/g, '')}`, wa: `https://wa.me/${waNumber(phone)}?text=${text}` }
+}
+
+export function CallButton({ href, className = '' }: { href: string; className?: string }) {
+  return <a href={href} className={`btn-outline ${className}`}><Phone className="h-4 w-4" />Appeler</a>
+}
+export function WhatsAppButton({ href, className = '' }: { href: string; className?: string }) {
+  return <a href={href} target="_blank" rel="noopener noreferrer" className={`btn bg-[#25D366] text-white hover:bg-[#1ebe5b] ${className}`}><WhatsAppIcon className="h-4 w-4" />WhatsApp</a>
+}
+
 export default function ContactButtons({ phone, ownerName, itemTitle }: { phone: string | null | undefined; ownerName: string; itemTitle: string }) {
-  const [shown, setShown] = useState(false)
-  if (!phone) return <p className="rounded-xl bg-stone-50 px-3 py-2 text-center text-sm text-stone-500">{ownerName} n'a pas indiqué de numéro : utilisez la messagerie ci-dessous.</p>
+  const [shown, setShown] = useState(isMobileDevice)
+  if (!phone) return <p className="rounded-xl bg-stone-50 px-3 py-2 text-center text-sm text-stone-500">{ownerName} n'a pas indiqué de numéro : utilisez « Envoyer un message ».</p>
   if (!shown) return (
     <button onClick={() => setShown(true)} className="btn-outline w-full py-3 text-base"><Eye className="h-5 w-5" />Voir le contact</button>
   )
-  const text = encodeURIComponent(`Bonjour ${ownerName}, je vous contacte au sujet de votre annonce « ${itemTitle} » sur WANTAIRE : ${window.location.href}`)
+  const links = contactLinks(phone, ownerName, itemTitle)
   return (
     <div className="space-y-2 rounded-2xl border border-stone-200 p-3">
+      <p className="text-center text-xs text-stone-500">Contacter {ownerName} directement</p>
       <p className="text-center text-lg font-bold tracking-wide text-stone-900">{formatPhone(phone)}</p>
       <div className="grid grid-cols-2 gap-2">
-        <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="btn-outline"><Phone className="h-4 w-4" />Appeler</a>
-        <a href={`https://wa.me/${waNumber(phone)}?text=${text}`} target="_blank" rel="noopener noreferrer" className="btn bg-[#25D366] text-white hover:bg-[#1ebe5b]"><WhatsAppIcon className="h-4 w-4" />WhatsApp</a>
+        <CallButton href={links.tel} />
+        <WhatsAppButton href={links.wa} />
       </div>
     </div>
   )

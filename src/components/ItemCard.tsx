@@ -7,7 +7,7 @@ import { DestinyBadge } from './ui'
 export default function ItemCard({ item }: { item: Item }) {
   const img = item.thumb
   return (
-    <Link to={`/annonces/${item.id}`} className="card group overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
+    <Link to={`/annonces/${item.id}`} className="card group overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:shadow-lift">
       <div className="relative aspect-[4/3] overflow-hidden bg-stone-100">
         {img ? (
           <img src={img} alt={item.title} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
@@ -23,8 +23,8 @@ export default function ItemCard({ item }: { item: Item }) {
         )}
       </div>
       <div className="space-y-1.5 p-4">
-        <h3 className="line-clamp-1 font-semibold text-stone-900">{item.title}</h3>
-        <p className="text-lg font-bold text-brand-700">{priceLabel(item)}</p>
+        <h3 className="line-clamp-1 font-semibold text-stone-800">{item.title}</h3>
+        <p className="text-lg font-bold tracking-tight text-brand-700">{priceLabel(item)}</p>
         <div className="flex items-center justify-between text-xs text-stone-500">
           <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{item.location || 'Non précisé'}</span>
           {item.kind === 'bien' && <span className="flex items-center gap-1"><Package className="h-3.5 w-3.5" />{item.quantity} en stock</span>}

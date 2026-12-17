@@ -50,15 +50,39 @@ export default function Stock() {
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Gestion de stock</h1>
       <div className="grid grid-cols-3 gap-3">
-        <div className="card p-4"><p className="text-2xl font-extrabold">{items.length}</p><p className="text-xs text-stone-500">Articles suivis</p></div>
-        <div className="card p-4"><p className="text-2xl font-extrabold">{total}</p><p className="text-xs text-stone-500">Unités en stock</p></div>
-        <div className="card p-4"><p className={`text-2xl font-extrabold ${low ? 'text-amber-600' : ''}`}>{low}</p><p className="text-xs text-stone-500">Stock faible</p></div>
+        <div className="card p-4"><p className="text-2xl font-bold">{items.length}</p><p className="text-xs text-stone-500">Articles suivis</p></div>
+        <div className="card p-4"><p className="text-2xl font-bold">{total}</p><p className="text-xs text-stone-500">Unités en stock</p></div>
+        <div className="card p-4"><p className={`text-2xl font-bold ${low ? 'text-amber-600' : ''}`}>{low}</p><p className="text-xs text-stone-500">Stock faible</p></div>
       </div>
       <input className="input" placeholder="Filtrer par titre…" value={q} onChange={(e) => setQ(e.target.value)} />
       {items.length === 0 ? (
         <Empty icon={<Boxes className="h-10 w-10" />} title="Aucun bien en stock">Les services n'ont pas de stock. <Link to="/espace/declarer" className="font-semibold text-brand-700">Déclarez un bien</Link></Empty>
       ) : (
-        <div className="card overflow-x-auto">
+        <>
+        <ul className="space-y-3 md:hidden">
+          {shown.map((it) => {
+            const isLow = it.quantity <= it.low_stock_threshold
+            return (
+              <li key={it.id} className={`card p-4 ${isLow ? 'border-amber-200 bg-amber-50/60' : ''}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Link to={`/annonces/${it.id}`} className="line-clamp-2 font-semibold hover:underline">{it.title}</Link>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5"><DestinyBadge destiny={it.destiny} /><StatusBadge status={it.status} /></div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className={`text-2xl font-bold ${isLow ? 'text-amber-600' : 'text-stone-900'}`}>{it.quantity}</p>
+                    <p className="text-xs text-stone-500">seuil {it.low_stock_threshold}</p>
+                  </div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button onClick={() => open(it, 'add')} className="btn-outline py-2"><Plus className="h-4 w-4" />Mouvement</button>
+                  <button onClick={() => open(it, 'history')} className="btn-ghost py-2"><History className="h-4 w-4" />Historique</button>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+        <div className="card hidden overflow-x-auto md:block">
           <table className="w-full text-sm">
             <thead className="bg-stone-50 text-left text-xs uppercase text-stone-500">
               <tr><th className="px-4 py-3">Article</th><th className="px-4 py-3">Destinée</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3 text-right">Quantité</th><th className="px-4 py-3 text-right">Seuil</th><th className="px-4 py-3" /></tr>
@@ -83,6 +107,7 @@ export default function Stock() {
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {selected && mode && (

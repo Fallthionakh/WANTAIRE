@@ -24,7 +24,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let p = await getProfile(uid).catch(() => null)
     const u = auth.currentUser
     // Compte créé mais profil absent (coupure pendant l'inscription) : on le crée
-    if (!p && u && u.uid === uid) {
+    // (on attend un peu : pendant une inscription, le formulaire crée lui-même le profil)
+    if (!p && u && u.uid === uid && Date.now() - new Date(u.metadata.creationTime ?? 0).getTime() > 60_000) {
       await createProfile(uid, { full_name: u.displayName || u.email?.split('@')[0] || 'Membre', phone: null, city: null }).catch(() => undefined)
       p = await getProfile(uid).catch(() => null)
     }

@@ -22,6 +22,12 @@ export async function getProfile(uid: string) {
   return s.exists() ? fromDoc<Profile>(s) : null
 }
 export async function createProfile(uid: string, p: { full_name: string; phone: string | null; city: string | null }) {
+  // Le profil a pu être créé juste avant (connexion détectée pendant l'inscription) : on le complète
+  const existing = await getDoc(doc(db, 'profiles', uid))
+  if (existing.exists()) {
+    await updateDoc(doc(db, 'profiles', uid), { full_name: p.full_name, phone: p.phone ?? existing.data().phone ?? null, city: p.city ?? existing.data().city ?? null })
+    return
+  }
   await setDoc(doc(db, 'profiles', uid), { full_name: p.full_name, username: null, avatar: null, phone: p.phone, city: p.city, bio: null, created_at: serverTimestamp() })
 }
 export async function updateProfile(uid: string, p: Partial<Omit<Profile, 'id' | 'created_at'>>) {
